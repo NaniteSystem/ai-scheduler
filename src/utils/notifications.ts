@@ -56,6 +56,44 @@ export async function ensureNotifPermission(): Promise<boolean> {
 }
 
 /**
+ * Can we still schedule to-the-minute reminders?
+ *
+ * Android 12+ gates exact alarms behind SCHEDULE_EXACT_ALARM, and Android 14
+ * lets the user revoke it at any time. When it is off, reminders silently
+ * become inexact — the system may hold them back by ~15 minutes, which for a
+ * planner reads as "the notification never came".
+ *
+ * `null` means the question does not apply (web, or an OS old enough that exact
+ * alarms are unconditional), so callers should not nag about it.
+ */
+export async function checkExactAlarms(): Promise<boolean | null> {
+  if (!isNative()) return null;
+  try {
+    const { exact_alarm } = await LocalNotifications.checkExactNotificationSetting();
+    return exact_alarm === 'granted';
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Send the user to the system screen where exact alarms are granted.
+ *
+ * Note: Android restarts the app when this setting changes, and any alarm
+ * already scheduled with an exact trigger is dropped — `syncReminders()` on the
+ * next launch re-creates them all, so nothing is permanently lost.
+ */
+export async function requestExactAlarms(): Promise<boolean | null> {
+  if (!isNative()) return null;
+  try {
+    const { exact_alarm } = await LocalNotifications.changeExactNotificationSetting();
+    return exact_alarm === 'granted';
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Re-sync every scheduled reminder to match the current sessions and tasks.
  * Cancels all app-scheduled notifications, then schedules future ones that
  * have a reminder set and are not done. Safe to call on any data change.

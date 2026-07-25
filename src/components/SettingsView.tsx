@@ -1,6 +1,9 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { LocalNotifications } from '@capacitor/local-notifications';
 import { useStore } from '../store';
 import { useT } from '../i18n';
+import { checkExactAlarms, ensureNotifPermission, requestExactAlarms } from '../utils/notifications';
 import { tasksFromCsv, toGTDTasks } from '../utils/importCsv';
 import {
   buildBackupPreview,
@@ -47,6 +50,38 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
   const [pendingBackup, setPendingBackup] = useState<PendingBackupImport | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const backupRef = useRef<HTMLInputElement>(null);
+  // null = question doesn't apply here (web, or an OS without the gate).
+  const [exactAlarms, setExactAlarms] = useState<boolean | null>(null);
+  const [notifTestMsg, setNotifTestMsg] = useState('');
+
+  useEffect(() => { checkExactAlarms().then(setExactAlarms); }, []);
+
+  const fixExactAlarms = async () => {
+    const granted = await requestExactAlarms();
+    // Android may restart the app on this change; if it doesn't, reflect the
+    // new state rather than leaving a stale warning on screen.
+    if (granted !== null) setExactAlarms(granted);
+  };
+
+  // C29/C30: "why don't notifications arrive?" is unanswerable from inside the
+  // app unless you can actually send one and see what the OS does with it.
+  const sendTestNotification = async () => {
+    if (!Capacitor.isNativePlatform()) { setNotifTestMsg(t('settings.notifTestWeb')); return; }
+    if (!(await ensureNotifPermission())) { setNotifTestMsg(t('settings.notifTestBlocked')); return; }
+    try {
+      await LocalNotifications.schedule({
+        notifications: [{
+          id: 99010,
+          title: t('notif.testTitle'),
+          body: t('notif.testBody'),
+          schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true },
+        }],
+      });
+      setNotifTestMsg(t('settings.notifTestSent'));
+    } catch {
+      setNotifTestMsg(t('settings.notifTestBlocked'));
+    }
+  };
 
   const onImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -252,6 +287,35 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
             ))}
           </div>
         )}
+
+        {/* Exact alarms — only meaningful on Android, and only worth a warning
+            when the permission is actually missing. */}
+        {exactAlarms !== null && (
+          <div className={`rounded-xl border p-3.5 ${exactAlarms ? 'border-[var(--border)] bg-[var(--surface)]' : 'border-amber-500/40 bg-amber-500/10'}`}>
+            <div className="text-[13px] font-bold text-[var(--text)]">{t('settings.exactAlarms')}</div>
+            <p className="text-[11px] text-[var(--text-dim)] leading-relaxed mt-1">
+              {t(exactAlarms ? 'settings.exactAlarmsOn' : 'settings.exactAlarmsOff')}
+            </p>
+            {!exactAlarms && (
+              <button onClick={fixExactAlarms}
+                className="hit mt-2.5 h-10 px-3 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-500 text-[12px] font-bold">
+                {t('settings.exactAlarmsFix')}
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Test notification — turns "reminders don't work" into something the
+            user can verify themselves before filing it as a bug. */}
+        <div className="pt-1">
+          <div className="text-[13px] text-[var(--text)] font-medium">{t('settings.notifTest')}</div>
+          <div className="text-[11px] text-[var(--text-dim)] mb-2.5">{t('settings.notifTestSub')}</div>
+          <button onClick={sendTestNotification}
+            className="hit h-10 px-4 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-[12px] font-bold text-[var(--text)] flex items-center gap-1.5">
+            <Bell className="w-4 h-4" />{t('settings.notifTest')}
+          </button>
+          {notifTestMsg && <div className="text-[12px] text-[var(--text-dim)] mt-2">{notifTestMsg}</div>}
+        </div>
       </div>
 
       {/* Appearance / theme */}

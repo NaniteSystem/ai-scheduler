@@ -194,6 +194,11 @@ export interface GTDTask {
   recurring?: RecurringPattern;
   recurFromCompletion?: boolean;   // Todoist "every!": next occurrence counts from completion, not due date
   completedPomodoros?: number;
+  /** Real time booked against this task by the focus timer, in minutes.
+   *  Kept separate from `durationMinutes`, which stays the up-front estimate. */
+  actualMinutes?: number;
+  /** When the task was moved to the trash; drives the 30-day retention purge. */
+  trashedAt?: string;
   /** Calendar date for the My Day selection. Replaces the old permanent flag. */
   todayFocusDate?: string;
   /** @deprecated use todayFocusDate; retained only while older backups migrate. */

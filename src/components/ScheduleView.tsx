@@ -525,13 +525,13 @@ export function ScheduleView({ ws, days, sessions, goals, weekOffset, store, goa
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0 self-start">
-            <button onClick={goPrev} className="hity w-10 h-10 rounded-lg border border-[var(--border)] grid place-items-center hover:bg-[var(--surface-2)] text-[var(--text-dim)] transition-colors">
+            <button onClick={goPrev} aria-label={tr('common.prevPeriod')} className="hity w-10 h-10 rounded-lg border border-[var(--border)] grid place-items-center hover:bg-[var(--surface-2)] text-[var(--text-dim)] transition-colors">
               <ChevronLeft className="w-4 h-4" />
             </button>
             <button onClick={goToday} className="hity h-10 px-3 rounded-lg border border-[var(--border)] text-[11px] text-[var(--text-dim)] hover:bg-[var(--surface-2)] transition-colors">
               {tr('common.today')}
             </button>
-            <button onClick={goNext} className="hity w-10 h-10 rounded-lg border border-[var(--border)] grid place-items-center hover:bg-[var(--surface-2)] text-[var(--text-dim)] transition-colors">
+            <button onClick={goNext} aria-label={tr('common.nextPeriod')} className="hity w-10 h-10 rounded-lg border border-[var(--border)] grid place-items-center hover:bg-[var(--surface-2)] text-[var(--text-dim)] transition-colors">
               <ChevronRight className="w-4 h-4" />
             </button>
           </div>
@@ -960,7 +960,7 @@ function BudgetModal({ sessions, goals, days, ws, onClose }: {
             <div className="font-bold text-[var(--text)] text-[14px]">{tr('sched.timeBudget')}</div>
             <div className="text-[10px] text-[var(--text-dim)] capitalize">{rangeLabel}</div>
           </div>
-          <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-[var(--border)] grid place-items-center text-[var(--text-dim)]"><X className="w-4 h-4" /></button>
+          <button onClick={onClose} aria-label={tr('common.close')} className="w-8 h-8 rounded-lg hover:bg-[var(--border)] grid place-items-center text-[var(--text-dim)]"><X className="w-4 h-4" /></button>
         </div>
 
         {/* Week / Month toggle */}
@@ -1130,7 +1130,7 @@ function CreateSessionModal({ draft, setDraft, days, goals, sessions, weekStarts
             <div className="font-bold text-[var(--text)] text-[14px]">{draft.editId ? tr('sched.editSession') : tr('sched.newSession')}</div>
             <div className="text-[10px] text-[var(--text-dim)] capitalize">{format(baseDate, 'EEEE, d MMM', { locale })}{draft.allDay ? ' · ' + tr('sched.allDayShort') : ' · ' + minToTime(draft.startMin)}</div>
           </div>
-          <button onClick={requestClose} className="w-8 h-8 rounded-lg hover:bg-[var(--border)] flex items-center justify-center text-[var(--text-dim)]"><X className="w-4 h-4" /></button>
+          <button onClick={requestClose} aria-label={tr('common.close')} className="w-8 h-8 rounded-lg hover:bg-[var(--border)] flex items-center justify-center text-[var(--text-dim)]"><X className="w-4 h-4" /></button>
         </div>
 
         <div className="flex-1 overflow-y-auto p-6 space-y-5">

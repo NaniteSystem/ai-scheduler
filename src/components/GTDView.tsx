@@ -197,15 +197,20 @@ function TaskCard({ task, compact = false, selecting = false, selected = false, 
       )}
       <div className={`flex items-start gap-3 ${compact ? 'p-3' : 'p-4'}`}>
         {/* Checkbox */}
+        {/* role="checkbox" + aria-checked so screen readers announce the state
+            change on toggle, not just the button's name (N3). */}
         {selecting ? (
-          <button onClick={onSelect} className="mt-0.5 shrink-0 transition-transform hover:scale-110" aria-label={tr('gtd.selectTask')}>
+          <button onClick={onSelect} role="checkbox" aria-checked={selected}
+            className="mt-0.5 shrink-0 transition-transform hover:scale-110" aria-label={tr('gtd.selectTask')}>
             {selected ? <CheckCircle2 className="w-4 h-4 text-[var(--primary)]" /> : <Circle className="w-4 h-4 text-[var(--border)]" />}
           </button>
         ) : (
           <button
             onClick={task.status === 'done' ? () => processTask(task.id, 'next-action') : completeTask}
+            role="checkbox"
+            aria-checked={task.status === 'done'}
             className="mt-0.5 shrink-0 transition-transform hover:scale-110"
-            aria-label={task.status === 'done' ? tr('sm.markUndone') : tr('sm.markDone')}
+            aria-label={task.title}
           >
             {task.status === 'done'
               ? <CheckCircle2 className="w-4 h-4 text-emerald-500" />
@@ -471,7 +476,7 @@ function EditTaskModal() {
 
 function EditTaskForm({ task }: { task: GTDTask }) {
   const tr = useT();
-  const { updateTask, processTask, closeEditTask, askConfirm, projects } = useStore();
+  const { updateTask, processTask, closeEditTask, askConfirm, projects, lang } = useStore();
 
   const [title, setTitle] = useState(task.title);
   const [notes, setNotes] = useState(task.notes || '');
@@ -582,6 +587,13 @@ function EditTaskForm({ task }: { task: GTDTask }) {
             <div>
               <label className="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-wider block mb-1.5">{tr('gtd.durationMin')}</label>
               <input type="number" value={duration||''} onChange={e => setDuration(Number(e.target.value))} placeholder="30" className="w-full h-8 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[11px] text-[var(--text)] px-2 focus:outline-none" />
+              {/* Read-only: the timer owns this number, so an editable field
+                  would only let the estimate and the record drift apart. */}
+              {!!task.actualMinutes && (
+                <div className="text-[10px] text-[var(--text-dim)] mt-1">
+                  {tr('gtd.actualTime')}: <span className="mono text-[var(--text)]">{fmtDur(task.actualMinutes, lang)}</span>
+                </div>
+              )}
             </div>
             <div>
               <label className="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-wider block mb-1.5">{tr('gtd.context')}</label>
@@ -678,7 +690,7 @@ function EditTaskForm({ task }: { task: GTDTask }) {
             </div>
             <div className="flex gap-2">
               <input value={newSub} onChange={e => setNewSub(e.target.value)} onKeyDown={e => e.key==='Enter'&&addSub()} placeholder={tr('gtd.addSubtask')} className="flex-1 h-7 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[11px] text-[var(--text)] px-2 focus:outline-none" />
-              <button onClick={addSub} className="h-7 px-2 rounded-lg bg-[var(--border)] text-[var(--text-dim)] hover:text-[var(--text)]"><Plus className="w-3.5 h-3.5" /></button>
+              <button onClick={addSub} aria-label={tr('gtd.addSubtask')} className="h-7 px-2 rounded-lg bg-[var(--border)] text-[var(--text-dim)] hover:text-[var(--text)]"><Plus className="w-3.5 h-3.5" /></button>
             </div>
           </div>
 

@@ -102,7 +102,7 @@ export function Onboarding() {
     <div className={`${theme === 'dark' ? 'theme-dark ' : ''}fixed inset-0 z-[100] flex flex-col bg-[var(--bg)] text-[var(--text)]`}>
       {/* Top bar: back + progress */}
       <div className="flex items-center gap-3 px-5 pt-[calc(env(safe-area-inset-top)+16px)] pb-4">
-        <button onClick={back} disabled={step === 0}
+        <button onClick={back} disabled={step === 0} aria-label={t('common.back')}
           className={`w-9 h-9 rounded-xl grid place-items-center transition-opacity ${step === 0 ? 'opacity-0 pointer-events-none' : 'text-[var(--text-dim)] hover:text-[var(--text)] hover:bg-[var(--surface-2)]'}`}>
           <ArrowLeft className="w-5 h-5" />
         </button>

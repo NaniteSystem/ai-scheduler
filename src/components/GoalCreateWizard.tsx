@@ -119,7 +119,7 @@ export function GoalCreateWizard() {
         <div className="px-5 py-4 border-b border-[var(--border)] flex items-center gap-3">
           <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[var(--primary)] to-[var(--primary-2)] grid place-items-center"><Wand2 className="w-4 h-4 text-white" /></div>
           <div className="flex-1 font-bold text-[var(--text)] text-[15px]">{t('gw.title')}</div>
-          <button onClick={close} className="w-8 h-8 rounded-lg grid place-items-center text-[var(--text-dim)] hover:bg-[var(--surface-2)]"><X className="w-4 h-4" /></button>
+          <button onClick={close} aria-label={t('common.close')} className="w-8 h-8 rounded-lg grid place-items-center text-[var(--text-dim)] hover:bg-[var(--surface-2)]"><X className="w-4 h-4" /></button>
         </div>
 
         <div className="flex-1 overflow-y-auto p-5">

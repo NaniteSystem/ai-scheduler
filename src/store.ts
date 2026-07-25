@@ -10,8 +10,10 @@ import { extendRecurringSeries } from './domain/recurrence';
 import { todayFocusKey } from './domain/taskFocus';
 import { removeHabitGroup } from './domain/habitGroups';
 import { migrateLegacyProjects } from './domain/projects';
+import { emptyTrash, purgeExpiredTrash, purgeTask } from './domain/trash';
 import { CURRENT_STORE_VERSION, DEFAULT_LIFE_BLOCKS, migratePersistedState } from './services/persistence';
 import { restoreBackupState } from './services/backup';
+import { onStorageStatus, safeStorage, storageStatus, type StorageStatus } from './services/storage';
 
 export { nextDueDate } from './domain/taskTransitions';
 
@@ -388,6 +390,14 @@ interface S {
   updateTask: (id: string, patch: Partial<GTDTask>) => void;
   toggleSubtask: (taskId: string, subtaskId: string) => void;
   deleteTask: (id: string) => void;
+  /** Permanently remove one trashed task — no undo. */
+  purgeTask: (id: string) => void;
+  /** Permanently remove everything in the trash — no undo. */
+  emptyTrash: () => void;
+  /** Drop trash past the 30-day retention window. Runs once per app start. */
+  purgeExpiredTrash: () => void;
+  storageStatus: StorageStatus;
+  setStorageStatus: (status: StorageStatus) => void;
   pendingUndo: {
     kind?: 'delete' | 'complete';
     items: { id: string; status: GTDStatus; isArchived?: boolean; sessionId?: string; scheduledDate?: string }[];
@@ -681,12 +691,31 @@ export const useStore = create<S>()(persist((set) => ({
   deleteTask: (id) => set((s) => {
     const t = s.gtdTasks.find((x) => x.id === id);
     if (!t || t.status === 'trash') return {};
+    const now = new Date().toISOString();
     return {
-      gtdTasks: s.gtdTasks.map((x) => x.id === id ? { ...x, sessionId: undefined, status: 'trash' as GTDStatus, isArchived: true, updatedAt: new Date().toISOString() } : x),
+      gtdTasks: s.gtdTasks.map((x) => x.id === id ? { ...x, sessionId: undefined, status: 'trash' as GTDStatus, isArchived: true, trashedAt: now, updatedAt: now } : x),
       sessions: s.sessions.map(session => session.taskId === id ? { ...session, taskId: undefined } : session),
       pendingUndo: { kind: 'delete', items: [...(s.pendingUndo?.items ?? []), { id, status: t.status, isArchived: t.isArchived, sessionId: t.sessionId, scheduledDate: t.scheduledDate }], ts: Date.now() },
     };
   }),
+  purgeTask: (id) => set((s) => {
+    const { gtdTasks, sessions, purged } = purgeTask(s.gtdTasks, s.sessions, id);
+    // A purged task can no longer be restored, so any undo still pointing at it
+    // would silently do nothing — drop the offer rather than leave it dangling.
+    if (!purged) return {};
+    const items = (s.pendingUndo?.items ?? []).filter(item => item.id !== id);
+    return { gtdTasks, sessions, pendingUndo: items.length && s.pendingUndo ? { ...s.pendingUndo, items } : null };
+  }),
+  emptyTrash: () => set((s) => {
+    const { gtdTasks, sessions, purged } = emptyTrash(s.gtdTasks, s.sessions);
+    return purged ? { gtdTasks, sessions, pendingUndo: null } : {};
+  }),
+  purgeExpiredTrash: () => set((s) => {
+    const { gtdTasks, sessions, purged } = purgeExpiredTrash(s.gtdTasks, s.sessions);
+    return purged ? { gtdTasks, sessions } : {};
+  }),
+  storageStatus: storageStatus(),
+  setStorageStatus: (status) => set({ storageStatus: status }),
   pendingUndo: null,
   undoDelete: () => set((s) => {
     if (!s.pendingUndo) return {};
@@ -771,7 +800,14 @@ export const useStore = create<S>()(persist((set) => ({
     if (ft.linkType === 'task' && ft.linkId) {
       const task = s.gtdTasks.find((x) => x.id === ft.linkId);
       if (task) {
-        return { gtdTasks: s.gtdTasks.map((x) => x.id === ft.linkId ? { ...x, completedPomodoros: (task.completedPomodoros || 0) + 1, updatedAt: new Date().toISOString() } : x), focusTimer: null };
+        // Bank the minutes actually spent, not just the pomodoro count — a
+        // 12-minute session and a 50-minute one both counted as "1" before.
+        return { gtdTasks: s.gtdTasks.map((x) => x.id === ft.linkId ? {
+          ...x,
+          completedPomodoros: (task.completedPomodoros || 0) + 1,
+          actualMinutes: (task.actualMinutes || 0) + elapsedMin,
+          updatedAt: new Date().toISOString(),
+        } : x), focusTimer: null };
       }
     }
     if (ft.linkType === 'session' && ft.linkId) {
@@ -926,8 +962,20 @@ export const useStore = create<S>()(persist((set) => ({
   // every future day, so existing selected tasks are kept for today only.
   // v10: habit groups organize related routines while habits remain independent.
   // v11: projects become durable operational containers instead of task labels.
+  // v12: deleted tasks get a `trashedAt` stamp — the trash is a 30-day window,
+  //      not an unbounded holding pen that grows localStorage until writes fail.
   version: CURRENT_STORE_VERSION,
   migrate: migratePersistedState,
+  // Wrapped storage: a full origin must surface as a warning, not as edits that
+  // vanish on the next launch.
+  storage: {
+    getItem: (name) => {
+      const raw = safeStorage.getItem(name);
+      return raw ? JSON.parse(raw) : null;
+    },
+    setItem: (name, value) => { safeStorage.setItem(name, JSON.stringify(value)); },
+    removeItem: (name) => { safeStorage.removeItem(name); },
+  },
   // Persist only durable data — not transient UI/modal state.
   partialize: (s) => ({
     goals: s.goals,
@@ -953,3 +1001,6 @@ export const useStore = create<S>()(persist((set) => ({
     focusTimer: s.focusTimer,
   }),
 }));
+
+// Mirror storage health into the store so the UI can react to it.
+onStorageStatus((status) => { useStore.getState().setStorageStatus(status); });

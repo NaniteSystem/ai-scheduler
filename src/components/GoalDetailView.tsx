@@ -899,7 +899,7 @@ function EditGoalModal({ goal, onClose, onDeleted }: { goal: Goal; onClose: () =
         <div className="px-6 py-4 border-b border-[var(--border)] flex items-center gap-3">
           <div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0" style={{ background: `${goal.color}22`, color: goal.color }}><Edit2 className="w-4 h-4" /></div>
           <div className="flex-1 font-bold text-[var(--text)] text-[14px]">{tr('gd.editGoal')}</div>
-          <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-[var(--border)] grid place-items-center text-[var(--text-dim)]"><Plus className="w-4 h-4 rotate-45" /></button>
+          <button onClick={onClose} aria-label={tr('common.close')} className="w-8 h-8 rounded-lg hover:bg-[var(--border)] grid place-items-center text-[var(--text-dim)]"><Plus className="w-4 h-4 rotate-45" /></button>
         </div>
 
         <div className="p-6 space-y-5 flex-1 overflow-y-auto">

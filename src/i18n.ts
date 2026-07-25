@@ -1,6 +1,7 @@
 import { useStore } from './store';
 import { ru as ruLocale, enUS as enLocale, ja as jaLocale } from 'date-fns/locale';
 import type { Locale } from 'date-fns';
+import { pluralKey } from './domain/plural';
 
 export type Lang = 'en' | 'ru' | 'ja';
 
@@ -42,6 +43,9 @@ const en: Dict = {
   'common.done': 'Done',
   'common.markDone': 'Mark as done',
   'common.loading': 'Loading…',
+  'common.back': 'Back',
+  'common.prevPeriod': 'Previous period',
+  'common.nextPeriod': 'Next period',
   'common.add': 'Add',
   'common.minShort': 'm',
   'common.hourShort': 'h',
@@ -257,13 +261,13 @@ const en: Dict = {
   'sched.spanInfo': 'Creates {n} linked copies of one task (in a row).',
   'sched.reminder': 'Reminder',
   'sched.repeat': 'Repeat',
-  'sched.willCreate': 'Will create {n} sessions over the coming weeks.',
-  'sched.sessionsN': '{n} sessions',
+  'sched.willCreate.one': 'Will create {n} session over the coming weeks.', 'sched.willCreate.other': 'Will create {n} sessions over the coming weeks.',
+  'sched.sessionsN.one': '{n} session', 'sched.sessionsN.other': '{n} sessions',
   'sched.doneWord': 'done',
   'sched.weekBudget': 'Week budget',
   'sched.missed': 'Missed',
   'sched.dayBudget': 'Day budget',
-  'sched.sessionsPlanned': '{n} sessions planned',
+  'sched.sessionsPlanned.one': '{n} session planned', 'sched.sessionsPlanned.other': '{n} sessions planned',
 
   // ── GTD ──
   'gtd.whatIsIt': 'What is it?',
@@ -371,7 +375,7 @@ const en: Dict = {
   'gtd.next': 'Next →',
   'gtd.todaysFocus': "Today's Focus",
   'gtd.allTasks': 'All Tasks',
-  'gtd.tasksCount': '{n} tasks',
+  'gtd.tasksCount.one': '{n} task', 'gtd.tasksCount.other': '{n} tasks',
   'gtd.sortPriority': 'Sort: Priority',
   'gtd.sortDue': 'Sort: Due Date',
   'gtd.sortCreated': 'Sort: Created',
@@ -386,7 +390,7 @@ const en: Dict = {
   'gtd.listEmpty': 'List is empty',
   'gtd.inboxZeroDesc': 'All tasks processed. Great job!',
   'gtd.noMatch': 'No tasks match your current filters.',
-  'gtd.completedCount': '{n} completed tasks',
+  'gtd.completedCount.one': '{n} completed task', 'gtd.completedCount.other': '{n} completed tasks',
   'gtd.focusMode': 'Focus Mode',
   'gtd.modeTimerDesc': 'Set a time and start.',
   'gtd.modeStopwatchDesc': 'Just run it and track time forward.',
@@ -499,6 +503,23 @@ const en: Dict = {
   'archive.statusTrash': 'trash',
   'archive.statusInbox': 'inbox',
   'archive.restore': 'Restore',
+  'archive.deleteForever': 'Delete forever',
+  'archive.deleteForeverTitle': 'Delete permanently?',
+  'archive.deleteForeverMsg': '“{title}” will be erased. This cannot be undone.',
+  'archive.emptyTrash': 'Empty trash',
+  'archive.emptyTrashTitle': 'Empty the trash?',
+  'archive.emptyTrashMsg': '{n} deleted tasks will be erased permanently. This cannot be undone.',
+  'archive.purgeIn.one': 'erased in {n} day',
+  'archive.purgeIn.other': 'erased in {n} days',
+  'archive.purgeToday': 'erased today',
+  'archive.retentionNote': 'Deleted tasks are kept for {n} days, then erased automatically.',
+  'storage.fullTitle': 'Storage is full',
+  'storage.fullMsg': 'New changes are no longer being saved. Export a backup, then empty the trash or remove old data.',
+  'storage.blockedTitle': 'Storage unavailable',
+  'storage.blockedMsg': 'This browser is blocking local storage, so changes will be lost when you close the app.',
+  'storage.exportNow': 'Export backup',
+  'gtd.actualTime': 'Time spent',
+  'gtd.estimateVsActual': 'est. {estimate} · spent {actual}',
   'archive.empty': 'History is empty or no matches found.',
 
   // ── Onboarding ──
@@ -561,6 +582,17 @@ const en: Dict = {
   'settings.notifSessionsSub': 'Reminders for scheduled calendar sessions.',
   'settings.notifTasks': 'Task reminders',
   'settings.notifTasksSub': 'Reminders for tasks with a reminder time.',
+  'settings.exactAlarms': 'Exact reminders',
+  'settings.exactAlarmsOn': 'Reminders fire at the exact minute you set.',
+  'settings.exactAlarmsOff': 'Android is delaying reminders by up to 15 minutes. Grant the “alarms & reminders” permission to fix this.',
+  'settings.exactAlarmsFix': 'Open Android settings',
+  'settings.notifTest': 'Send a test notification',
+  'settings.notifTestSub': 'Checks that reminders actually reach this device.',
+  'settings.notifTestSent': 'Test notification scheduled — it arrives in a few seconds.',
+  'settings.notifTestBlocked': 'Notifications are turned off for this app in Android settings.',
+  'settings.notifTestWeb': 'Only available in the Android app.',
+  'notif.testTitle': 'Reminders are working',
+  'notif.testBody': 'This is what a reminder from Nebulla looks like.',
   'settings.quietHours': 'Quiet hours',
   'settings.quietHoursSub': 'No reminders arrive during this window.',
   'settings.quietFrom': 'From',
@@ -623,7 +655,7 @@ const en: Dict = {
 
   // ── Goals list ──
   'goals.title': 'Your Goals',
-  'goals.count': '{n} active goals',
+  'goals.count.one': '{n} active goal', 'goals.count.other': '{n} active goals',
   'goals.completedSuffix': ' · {n} completed',
   'goals.newGoal': 'New Goal',
   'goals.emptyTitle': 'No goals yet',
@@ -639,8 +671,8 @@ const en: Dict = {
   'dash.completed': 'Completed',
   // ── Projects ──
   'projects.title': 'Projects', 'projects.subtitle': 'Operational containers for multi-step work. Goals stay focused on outcomes.',
-  'projects.activeCount': '{n} active projects', 'projects.namePlaceholder': 'Project name', 'projects.create': 'Create project',
-  'projects.taskSummary': '{open} open · {total} total', 'projects.moreTasks': '+{n} more tasks', 'projects.noOpenTasks': 'No open tasks in this project.',
+  'projects.activeCount.one': '{n} active project', 'projects.activeCount.other': '{n} active projects', 'projects.namePlaceholder': 'Project name', 'projects.create': 'Create project',
+  'projects.taskSummary': '{open} open · {total} total', 'projects.moreTasks.one': '+{n} more task', 'projects.moreTasks.other': '+{n} more tasks', 'projects.noOpenTasks': 'No open tasks in this project.',
   'projects.emptyTitle': 'No projects yet', 'projects.emptySubtitle': 'Create one when a piece of work needs several coordinated tasks.',
   'projects.archive': 'Archive project', 'projects.restore': 'Restore project', 'projects.archived': 'Archived projects',
   'projects.archiveAction': 'Archive', 'projects.restoreAction': 'Restore',
@@ -787,7 +819,7 @@ const en: Dict = {
   'search.noResults': 'Nothing found',
   'settings.importCsv': 'Import from CSV (Todoist / TickTick)',
   'settings.importSub': 'Bring your tasks over: export a CSV from Todoist or TickTick and import it here. Tasks land in the Inbox.',
-  'settings.importedN': 'Imported: {n} task(s)',
+  'settings.importedN.one': 'Imported: {n} task', 'settings.importedN.other': 'Imported: {n} tasks',
   'settings.importErr': 'Could not read this file — expected a Todoist or TickTick CSV export.',
 
   // ── Goal categories ──
@@ -820,7 +852,7 @@ const en: Dict = {
   'gd.ofX': 'of {x}', 'gd.nSkipped': '{n} skipped', 'gd.perSession': 'per session',
   'gd.feelGreat': '😊 Great', 'gd.feelGood': '😐 Good', 'gd.feelTough': '😔 Tough',
   'gd.activity4w': 'Activity — Last 4 Weeks',
-  'gd.nSessionsTotal': '{n} sessions total',
+  'gd.nSessionsTotal.one': '{n} session total', 'gd.nSessionsTotal.other': '{n} sessions total',
   'gd.today': 'Today', 'gd.rest': 'rest',
   'gd.recentSessions': 'Recent Sessions',
   'gd.all': 'All',
@@ -968,6 +1000,9 @@ const ru: Dict = {
   'common.done': 'Готово',
   'common.markDone': 'Отметить выполненным',
   'common.loading': 'Загрузка…',
+  'common.back': 'Назад',
+  'common.prevPeriod': 'Предыдущий период',
+  'common.nextPeriod': 'Следующий период',
   'common.add': 'Добавить',
   'common.minShort': 'мин',
   'common.hourShort': 'ч',
@@ -1183,13 +1218,13 @@ const ru: Dict = {
   'sched.spanInfo': 'Создаст {n} связанных копий одной задачи (подряд).',
   'sched.reminder': 'Оповещение',
   'sched.repeat': 'Повтор',
-  'sched.willCreate': 'Будет создано {n} сессий на ближайшие недели.',
-  'sched.sessionsN': 'сессий: {n}',
+  'sched.willCreate.one': 'Будет создана {n} сессия на ближайшие недели.', 'sched.willCreate.few': 'Будет создано {n} сессии на ближайшие недели.', 'sched.willCreate.many': 'Будет создано {n} сессий на ближайшие недели.',
+  'sched.sessionsN.one': '{n} сессия', 'sched.sessionsN.few': '{n} сессии', 'sched.sessionsN.many': '{n} сессий',
   'sched.doneWord': 'выполнено',
   'sched.weekBudget': 'Бюджет недели',
   'sched.missed': 'Пропущено',
   'sched.dayBudget': 'Бюджет дня',
-  'sched.sessionsPlanned': 'запланировано сессий: {n}',
+  'sched.sessionsPlanned.one': 'запланирована {n} сессия', 'sched.sessionsPlanned.few': 'запланировано {n} сессии', 'sched.sessionsPlanned.many': 'запланировано {n} сессий',
 
   // ── GTD ──
   'gtd.whatIsIt': 'Что это?',
@@ -1297,7 +1332,7 @@ const ru: Dict = {
   'gtd.next': 'Далее →',
   'gtd.todaysFocus': 'Фокус на сегодня',
   'gtd.allTasks': 'Все задачи',
-  'gtd.tasksCount': 'задач: {n}',
+  'gtd.tasksCount.one': '{n} задача', 'gtd.tasksCount.few': '{n} задачи', 'gtd.tasksCount.many': '{n} задач',
   'gtd.sortPriority': 'Сортировка: приоритет',
   'gtd.sortDue': 'Сортировка: срок',
   'gtd.sortCreated': 'Сортировка: создано',
@@ -1312,7 +1347,7 @@ const ru: Dict = {
   'gtd.listEmpty': 'Список пуст',
   'gtd.inboxZeroDesc': 'Все задачи обработаны. Отличная работа!',
   'gtd.noMatch': 'Нет задач по текущим фильтрам.',
-  'gtd.completedCount': 'выполнено задач: {n}',
+  'gtd.completedCount.one': '{n} выполненная задача', 'gtd.completedCount.few': '{n} выполненные задачи', 'gtd.completedCount.many': '{n} выполненных задач',
   'gtd.focusMode': 'Режим фокуса',
   'gtd.modeTimerDesc': 'Задайте время и начните.',
   'gtd.modeStopwatchDesc': 'Просто запустите и считайте время вперёд.',
@@ -1425,6 +1460,24 @@ const ru: Dict = {
   'archive.statusTrash': 'корзина',
   'archive.statusInbox': 'входящие',
   'archive.restore': 'Восстановить',
+  'archive.deleteForever': 'Удалить навсегда',
+  'archive.deleteForeverTitle': 'Удалить безвозвратно?',
+  'archive.deleteForeverMsg': '«{title}» будет стёрта. Отменить это будет нельзя.',
+  'archive.emptyTrash': 'Очистить корзину',
+  'archive.emptyTrashTitle': 'Очистить корзину?',
+  'archive.emptyTrashMsg': 'Удалённых задач будет стёрто безвозвратно: {n}. Отменить это будет нельзя.',
+  'archive.purgeIn.one': 'сотрётся через {n} день',
+  'archive.purgeIn.few': 'сотрётся через {n} дня',
+  'archive.purgeIn.many': 'сотрётся через {n} дней',
+  'archive.purgeToday': 'сотрётся сегодня',
+  'archive.retentionNote': 'Удалённые задачи хранятся {n} дней, потом стираются автоматически.',
+  'storage.fullTitle': 'Хранилище переполнено',
+  'storage.fullMsg': 'Новые изменения больше не сохраняются. Выгрузите резервную копию, затем очистите корзину или удалите старые данные.',
+  'storage.blockedTitle': 'Хранилище недоступно',
+  'storage.blockedMsg': 'Браузер блокирует локальное хранилище — изменения потеряются при закрытии приложения.',
+  'storage.exportNow': 'Выгрузить копию',
+  'gtd.actualTime': 'Затрачено',
+  'gtd.estimateVsActual': 'оценка {estimate} · затрачено {actual}',
   'archive.empty': 'История пуста или ничего не найдено.',
 
   // ── Onboarding ──
@@ -1487,6 +1540,17 @@ const ru: Dict = {
   'settings.notifSessionsSub': 'Напоминания о запланированных сессиях календаря.',
   'settings.notifTasks': 'Напоминания о задачах',
   'settings.notifTasksSub': 'Напоминания для задач с установленным временем.',
+  'settings.exactAlarms': 'Точные напоминания',
+  'settings.exactAlarmsOn': 'Напоминания приходят точно в назначенную минуту.',
+  'settings.exactAlarmsOff': 'Android задерживает напоминания до 15 минут. Выдайте разрешение «Будильники и напоминания», чтобы это исправить.',
+  'settings.exactAlarmsFix': 'Открыть настройки Android',
+  'settings.notifTest': 'Отправить пробное уведомление',
+  'settings.notifTestSub': 'Проверяет, что напоминания действительно доходят до этого устройства.',
+  'settings.notifTestSent': 'Пробное уведомление запланировано — придёт через несколько секунд.',
+  'settings.notifTestBlocked': 'Уведомления для приложения отключены в настройках Android.',
+  'settings.notifTestWeb': 'Доступно только в Android-приложении.',
+  'notif.testTitle': 'Напоминания работают',
+  'notif.testBody': 'Так выглядит напоминание от Nebulla.',
   'settings.quietHours': 'Тихие часы',
   'settings.quietHoursSub': 'В этот период напоминания не приходят.',
   'settings.quietFrom': 'С',
@@ -1549,7 +1613,7 @@ const ru: Dict = {
 
   // ── Goals list ──
   'goals.title': 'Ваши цели',
-  'goals.count': '{n} активных целей',
+  'goals.count.one': '{n} активная цель', 'goals.count.few': '{n} активные цели', 'goals.count.many': '{n} активных целей',
   'goals.completedSuffix': ' · {n} завершено',
   'goals.newGoal': 'Новая цель',
   'goals.emptyTitle': 'Целей пока нет',
@@ -1565,8 +1629,8 @@ const ru: Dict = {
   'dash.completed': 'Выполнено',
   // ── Projects ──
   'projects.title': 'Проекты', 'projects.subtitle': 'Операционные контейнеры для многоэтапной работы. Цели остаются результатами.',
-  'projects.activeCount': 'Активных проектов: {n}', 'projects.namePlaceholder': 'Название проекта', 'projects.create': 'Создать проект',
-  'projects.taskSummary': 'открыто: {open} · всего: {total}', 'projects.moreTasks': 'ещё {n} задач', 'projects.noOpenTasks': 'В этом проекте нет открытых задач.',
+  'projects.activeCount.one': '{n} активный проект', 'projects.activeCount.few': '{n} активных проекта', 'projects.activeCount.many': '{n} активных проектов', 'projects.namePlaceholder': 'Название проекта', 'projects.create': 'Создать проект',
+  'projects.taskSummary': 'открыто: {open} · всего: {total}', 'projects.moreTasks.one': 'ещё {n} задача', 'projects.moreTasks.few': 'ещё {n} задачи', 'projects.moreTasks.many': 'ещё {n} задач', 'projects.noOpenTasks': 'В этом проекте нет открытых задач.',
   'projects.emptyTitle': 'Проектов пока нет', 'projects.emptySubtitle': 'Создайте проект, когда работа требует нескольких связанных задач.',
   'projects.archive': 'Архивировать проект', 'projects.restore': 'Восстановить проект', 'projects.archived': 'Архивные проекты',
   'projects.archiveAction': 'В архив', 'projects.restoreAction': 'Вернуть',
@@ -1713,7 +1777,7 @@ const ru: Dict = {
   'search.noResults': 'Ничего не найдено',
   'settings.importCsv': 'Импорт из CSV (Todoist / TickTick)',
   'settings.importSub': 'Перенеси свои задачи: экспортируй CSV из Todoist или TickTick и импортируй здесь. Задачи попадут в Инбокс.',
-  'settings.importedN': 'Импортировано задач: {n}',
+  'settings.importedN.one': 'Импортирована {n} задача', 'settings.importedN.few': 'Импортировано {n} задачи', 'settings.importedN.many': 'Импортировано {n} задач',
   'settings.importErr': 'Не удалось прочитать файл — ожидается CSV-экспорт Todoist или TickTick.',
 
   // ── Goal categories ──
@@ -1746,7 +1810,7 @@ const ru: Dict = {
   'gd.ofX': 'из {x}', 'gd.nSkipped': 'пропущено: {n}', 'gd.perSession': 'на сессию',
   'gd.feelGreat': '😊 Отлично', 'gd.feelGood': '😐 Хорошо', 'gd.feelTough': '😔 Тяжело',
   'gd.activity4w': 'Активность — последние 4 недели',
-  'gd.nSessionsTotal': 'всего сессий: {n}',
+  'gd.nSessionsTotal.one': 'всего {n} сессия', 'gd.nSessionsTotal.few': 'всего {n} сессии', 'gd.nSessionsTotal.many': 'всего {n} сессий',
   'gd.today': 'Сегодня', 'gd.rest': 'отдых',
   'gd.recentSessions': 'Недавние сессии',
   'gd.all': 'Все',
@@ -1894,6 +1958,9 @@ const ja: Dict = {
   'common.done': '完了',
   'common.markDone': '完了にする',
   'common.loading': '読み込み中…',
+  'common.back': '戻る',
+  'common.prevPeriod': '前の期間',
+  'common.nextPeriod': '次の期間',
   'common.add': '追加',
   'common.minShort': '分',
   'common.hourShort': '時間',
@@ -2109,13 +2176,13 @@ const ja: Dict = {
   'sched.spanInfo': '1つのタスクのリンクされたコピーを{n}件（連続して）作成します。',
   'sched.reminder': 'リマインダー',
   'sched.repeat': '繰り返し',
-  'sched.willCreate': '今後数週間で{n}件のセッションを作成します。',
-  'sched.sessionsN': '{n}セッション',
+  'sched.willCreate.other': '今後数週間で{n}件のセッションを作成します。',
+  'sched.sessionsN.other': '{n}セッション',
   'sched.doneWord': '完了',
   'sched.weekBudget': '週の配分',
   'sched.missed': '未消化',
   'sched.dayBudget': '日の配分',
-  'sched.sessionsPlanned': '{n}件のセッションを予定',
+  'sched.sessionsPlanned.other': '{n}件のセッションを予定',
 
   // ── GTD ──
   'gtd.whatIsIt': 'これは何ですか？',
@@ -2223,7 +2290,7 @@ const ja: Dict = {
   'gtd.next': '次へ →',
   'gtd.todaysFocus': '今日のフォーカス',
   'gtd.allTasks': 'すべてのタスク',
-  'gtd.tasksCount': '{n}件のタスク',
+  'gtd.tasksCount.other': '{n}件のタスク',
   'gtd.sortPriority': '並び替え：優先度',
   'gtd.sortDue': '並び替え：期限',
   'gtd.sortCreated': '並び替え：作成日',
@@ -2238,7 +2305,7 @@ const ja: Dict = {
   'gtd.listEmpty': 'リストは空です',
   'gtd.inboxZeroDesc': 'すべてのタスクを処理しました。お疲れさまでした！',
   'gtd.noMatch': '現在のフィルターに一致するタスクはありません。',
-  'gtd.completedCount': '{n}件の完了タスク',
+  'gtd.completedCount.other': '{n}件の完了タスク',
   'gtd.focusMode': 'フォーカスモード',
   'gtd.modeTimerDesc': '時間を設定して開始します。',
   'gtd.modeStopwatchDesc': '停止するまで時間をカウントアップします。',
@@ -2351,6 +2418,22 @@ const ja: Dict = {
   'archive.statusTrash': 'ゴミ箱',
   'archive.statusInbox': '受信箱',
   'archive.restore': '復元',
+  'archive.deleteForever': '完全に削除',
+  'archive.deleteForeverTitle': '完全に削除しますか？',
+  'archive.deleteForeverMsg': '「{title}」は消去されます。元に戻せません。',
+  'archive.emptyTrash': 'ゴミ箱を空にする',
+  'archive.emptyTrashTitle': 'ゴミ箱を空にしますか？',
+  'archive.emptyTrashMsg': '削除済みタスク{n}件が完全に消去されます。元に戻せません。',
+  'archive.purgeIn.other': '{n}日後に消去',
+  'archive.purgeToday': '本日消去',
+  'archive.retentionNote': '削除したタスクは{n}日間保持され、その後自動的に消去されます。',
+  'storage.fullTitle': 'ストレージがいっぱいです',
+  'storage.fullMsg': '新しい変更が保存されなくなりました。バックアップを書き出してから、ゴミ箱を空にするか古いデータを削除してください。',
+  'storage.blockedTitle': 'ストレージを利用できません',
+  'storage.blockedMsg': 'ブラウザがローカルストレージをブロックしているため、アプリを閉じると変更は失われます。',
+  'storage.exportNow': 'バックアップを書き出す',
+  'gtd.actualTime': '実績時間',
+  'gtd.estimateVsActual': '見積 {estimate} · 実績 {actual}',
   'archive.empty': '履歴が空か、一致する項目がありません。',
 
   // ── Onboarding ──
@@ -2413,6 +2496,17 @@ const ja: Dict = {
   'settings.notifSessionsSub': '予定されたカレンダーセッションのリマインダー。',
   'settings.notifTasks': 'タスクのリマインダー',
   'settings.notifTasksSub': 'リマインド時刻が設定されたタスクの通知。',
+  'settings.exactAlarms': '正確なリマインダー',
+  'settings.exactAlarmsOn': 'リマインダーは指定した時刻ちょうどに届きます。',
+  'settings.exactAlarmsOff': 'Androidがリマインダーを最大15分遅らせています。「アラームとリマインダー」の権限を許可してください。',
+  'settings.exactAlarmsFix': 'Androidの設定を開く',
+  'settings.notifTest': 'テスト通知を送信',
+  'settings.notifTestSub': 'リマインダーがこの端末に実際に届くか確認します。',
+  'settings.notifTestSent': 'テスト通知を予約しました。数秒後に届きます。',
+  'settings.notifTestBlocked': 'Androidの設定でこのアプリの通知が無効になっています。',
+  'settings.notifTestWeb': 'Androidアプリでのみ利用できます。',
+  'notif.testTitle': 'リマインダーは正常です',
+  'notif.testBody': 'Nebullaからのリマインダーはこのように表示されます。',
   'settings.quietHours': 'サイレント時間',
   'settings.quietHoursSub': 'この時間帯はリマインダーが届きません。',
   'settings.quietFrom': '開始',
@@ -2475,7 +2569,7 @@ const ja: Dict = {
 
   // ── Goals list ──
   'goals.title': 'あなたの目標',
-  'goals.count': 'アクティブな目標 {n}件',
+  'goals.count.other': 'アクティブな目標 {n}件',
   'goals.completedSuffix': ' · {n}件完了',
   'goals.newGoal': '新しい目標',
   'goals.emptyTitle': 'まだ目標がありません',
@@ -2491,8 +2585,8 @@ const ja: Dict = {
   'dash.completed': '完了',
   // ── Projects ──
   'projects.title': 'プロジェクト', 'projects.subtitle': '複数ステップの作業をまとめる実行単位です。目標は成果に集中します。',
-  'projects.activeCount': '進行中のプロジェクト {n}件', 'projects.namePlaceholder': 'プロジェクト名', 'projects.create': 'プロジェクトを作成',
-  'projects.taskSummary': '未完了 {open}件 · 全{total}件', 'projects.moreTasks': '他{n}件', 'projects.noOpenTasks': 'このプロジェクトに未完了タスクはありません。',
+  'projects.activeCount.other': '進行中のプロジェクト {n}件', 'projects.namePlaceholder': 'プロジェクト名', 'projects.create': 'プロジェクトを作成',
+  'projects.taskSummary': '未完了 {open}件 · 全{total}件', 'projects.moreTasks.other': '他{n}件', 'projects.noOpenTasks': 'このプロジェクトに未完了タスクはありません。',
   'projects.emptyTitle': 'プロジェクトはまだありません', 'projects.emptySubtitle': '複数の関連タスクが必要な作業にプロジェクトを作成しましょう。',
   'projects.archive': 'プロジェクトをアーカイブ', 'projects.restore': 'プロジェクトを復元', 'projects.archived': 'アーカイブ済みプロジェクト',
   'projects.archiveAction': 'アーカイブ', 'projects.restoreAction': '復元',
@@ -2639,7 +2733,7 @@ const ja: Dict = {
   'search.noResults': '見つかりませんでした',
   'settings.importCsv': 'CSVからインポート（Todoist / TickTick）',
   'settings.importSub': 'TodoistやTickTickからCSVをエクスポートしてここでインポート。タスクはインボックスに入ります。',
-  'settings.importedN': '{n}件のタスクをインポートしました',
+  'settings.importedN.other': '{n}件のタスクをインポートしました',
   'settings.importErr': 'ファイルを読み込めませんでした — TodoistまたはTickTickのCSVが必要です。',
 
   // ── Goal categories ──
@@ -2672,7 +2766,7 @@ const ja: Dict = {
   'gd.ofX': '/ {x}', 'gd.nSkipped': '{n}件スキップ', 'gd.perSession': 'セッションあたり',
   'gd.feelGreat': '😊 最高', 'gd.feelGood': '😐 まあまあ', 'gd.feelTough': '😔 きつい',
   'gd.activity4w': 'アクティビティ — 直近4週間',
-  'gd.nSessionsTotal': '合計{n}セッション',
+  'gd.nSessionsTotal.other': '合計{n}セッション',
   'gd.today': '今日', 'gd.rest': '休み',
   'gd.recentSessions': '最近のセッション',
   'gd.all': 'すべて',
@@ -2799,7 +2893,16 @@ const ja: Dict = {
 const dicts: Record<Lang, Dict> = { en, ru, ja };
 
 export function translate(lang: Lang, key: string, vars?: Record<string, string | number>): string {
-  let s = dicts[lang][key] ?? dicts.en[key] ?? key;
+  let s = dicts[lang][key] ?? dicts.en[key];
+  // Plural keys have no bare entry — only `key.one` / `key.few` / `key.many` /
+  // `key.other`. Call sites stay `t('gtd.tasksCount', { n })`; the right form is
+  // picked here, because "1 tasks" and "2 задач" are both wrong.
+  if (s === undefined && typeof vars?.n === 'number') {
+    const count = vars.n;
+    s = dicts[lang][pluralKey(lang, key, count, (c) => dicts[lang][c] !== undefined)]
+      ?? dicts.en[pluralKey('en', key, count, (c) => dicts.en[c] !== undefined)];
+  }
+  if (s === undefined) s = key;
   if (vars) for (const k in vars) s = s.replace(new RegExp(`\\{${k}\\}`, 'g'), String(vars[k]));
   return s;
 }

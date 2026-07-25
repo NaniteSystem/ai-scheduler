@@ -1,7 +1,7 @@
 import type { LifeBlock } from '../types.ts';
 import { migrateLegacyProjects } from '../domain/projects.ts';
 
-export const CURRENT_STORE_VERSION = 11;
+export const CURRENT_STORE_VERSION = 12;
 
 export const DEFAULT_LIFE_BLOCKS: LifeBlock[] = [
   { id:'sleep', label:'Sleep', emoji:'😴', color:'#6366f1', category:'essential', hoursPerDay:8, minHours:4, maxHours:14, recommended:8, enabled:true, flexible:false, fixedTime:'23:00', description:'Quality rest is the foundation of productivity' },
@@ -115,6 +115,15 @@ export function migratePersistedState(persisted: unknown, version: number, today
     const migrated = migrateLegacyProjects(next.projects, next.gtdTasks);
     next.projects = migrated.projects;
     next.gtdTasks = migrated.gtdTasks;
+  }
+  // v12: the trash became a real retention window rather than a permanent
+  // holding pen. Stamp already-deleted tasks so the 30-day clock starts from
+  // their last edit instead of expiring the whole backlog on first launch.
+  if (version < 12 && Array.isArray(next.gtdTasks)) {
+    const stamp = today.toISOString();
+    next.gtdTasks = next.gtdTasks.map((task) => isRecord(task) && task.status === 'trash' && !task.trashedAt
+      ? { ...task, trashedAt: typeof task.updatedAt === 'string' ? task.updatedAt : stamp }
+      : task);
   }
 
   return next;

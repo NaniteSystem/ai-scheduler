@@ -103,7 +103,7 @@ function HomeTaskRow({ tk, onOpen }: { tk: GTDTask; onOpen: () => void }) {
           </div>
         </div>
       )}
-      <button onClick={completeTask} className="shrink-0 w-10 h-10 -ml-1 grid place-items-center" aria-label={t('common.markDone')}>
+      <button onClick={completeTask} role="checkbox" aria-checked={false} className="shrink-0 w-10 h-10 -ml-1 grid place-items-center" aria-label={tk.title}>
         <Circle className={`w-6 h-6 transition-colors ${completing ? 'text-emerald-500' : 'text-[var(--text-mute)] hover:text-emerald-500'}`} />
       </button>
       <div className="flex-1 min-w-0 cursor-pointer" onClick={onOpen}>
@@ -174,7 +174,7 @@ function HomeSessionRow({ s, index = 0 }: { s: Session; index?: number }) {
         </div>
         {!s.allDay && !fmtStart(s) && <div className="text-[11px] text-[var(--text-dim)] mt-0.5 flex items-center gap-1"><Clock className="w-3 h-3"/>{fmtDur(s.durationMinutes, store.lang)}</div>}
       </div>
-      <button onClick={completeSession} aria-label={t('common.markDone')}
+      <button onClick={completeSession} role="checkbox" aria-checked={s.status === 'done'} aria-label={s.title}
         className={`w-10 h-10 rounded-full grid place-items-center shrink-0 border transition-colors ${completing ? 'grad border-transparent text-white' : 'bg-[var(--surface-2)] border-[var(--border)] text-[var(--text-mute)] hover:text-emerald-500 hover:border-emerald-500/40'}`}>
         <CheckCircle2 className="w-[18px] h-[18px]" />
       </button>
@@ -199,6 +199,9 @@ export default function App(){
   useEffect(()=>{ if(!undoTs) return; const id=setTimeout(()=>useStore.getState().clearUndo(),5000); return ()=>clearTimeout(id); },[undoTs]);
   useEffect(()=>{ store.syncScheduledSessions(); },[sessions.length,gtdTasks.length]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>{ store.extendRecurringSeries(); },[]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Trash is a 30-day window, not an archive: expire it once per launch so
+  // deleted tasks stop accumulating in localStorage forever.
+  useEffect(()=>{ store.purgeExpiredTrash(); },[]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>{ initTimerActionListener(); },[]);
   useEffect(()=>{ if(store.pendingGoalId){ setSelectedGoalId(store.pendingGoalId); store.setPendingGoalId(null); } },[store.pendingGoalId]);
   const[selectedGoalId,setSelectedGoalId]=useState<string|null>(null);
@@ -409,8 +412,8 @@ export default function App(){
         {isCounter&&<div className="text-[11px] text-[var(--text-dim)] mt-0.5 mono">{count}/{h.targetCount}{h.unit?' '+h.unit:''}</div>}
       </div>
       {isCounter
-        ? <button onClick={()=>store.incHabit(h.id,homeDateStr)} className="h-9 px-3.5 rounded-full text-[12px] font-bold flex items-center gap-1 shrink-0 mono" style={st==='done'?{background:'#10b981',color:'#fff'}:{background:`${h.color}1f`,color:h.color}}>{st==='done'?<CheckCircle2 className="w-3.5 h-3.5"/>:<Plus className="w-3.5 h-3.5"/>}{count}/{h.targetCount}</button>
-        : <button onClick={()=>st==='done'?store.clearHabitDay(h.id,homeDateStr):store.setHabitStatus(h.id,homeDateStr,'done')} className={`w-10 h-10 rounded-full grid place-items-center shrink-0 border transition-colors ${st==='done'?'bg-emerald-500 border-transparent text-white':'bg-[var(--surface-2)] border-[var(--border)] text-[var(--text-mute)] hover:text-emerald-500 hover:border-emerald-500/40'}`}><CheckCircle2 className="w-[18px] h-[18px]"/></button>}
+        ? <button onClick={()=>store.incHabit(h.id,homeDateStr)} aria-label={`${h.title}: ${count}/${h.targetCount}`} className="h-9 px-3.5 rounded-full text-[12px] font-bold flex items-center gap-1 shrink-0 mono" style={st==='done'?{background:'#10b981',color:'#fff'}:{background:`${h.color}1f`,color:h.color}}>{st==='done'?<CheckCircle2 className="w-3.5 h-3.5"/>:<Plus className="w-3.5 h-3.5"/>}{count}/{h.targetCount}</button>
+        : <button onClick={()=>st==='done'?store.clearHabitDay(h.id,homeDateStr):store.setHabitStatus(h.id,homeDateStr,'done')} role="checkbox" aria-checked={st==='done'} aria-label={h.title} className={`w-10 h-10 rounded-full grid place-items-center shrink-0 border transition-colors ${st==='done'?'bg-emerald-500 border-transparent text-white':'bg-[var(--surface-2)] border-[var(--border)] text-[var(--text-mute)] hover:text-emerald-500 hover:border-emerald-500/40'}`}><CheckCircle2 className="w-[18px] h-[18px]"/></button>}
     </motion.div>);};
 
   const renderSessionRow=(s:Session,i=0)=><HomeSessionRow key={s.id} s={s} index={i} />;
@@ -871,6 +874,28 @@ export default function App(){
 
       {/* ═══════════════════ GLOBAL SEARCH ═══════════════════ */}
       <SearchOverlay open={searchOpen} onClose={()=>setSearchOpen(false)}/>
+
+      {/* ═══ STORAGE FAILURE ═══
+          Persistence stopped working. Everything still looks normal on screen,
+          so this has to be loud: without it the next launch quietly rolls back
+          to the last state that fit. */}
+      {store.storageStatus!=='ok'&&(
+        <div role="alert" className="absolute inset-x-0 z-[60] px-4 pointer-events-none flex justify-center" style={{top:'calc(env(safe-area-inset-top) + 8px)'}}>
+          <div className="glass pointer-events-auto rounded-2xl border border-red-500/40 bg-red-500/10 px-4 py-3 max-w-[460px] w-full" style={{boxShadow:'var(--shadow-md)'}}>
+            <div className="flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5"/>
+              <div className="min-w-0">
+                <div className="text-[13px] font-bold text-[var(--text)]">{t(store.storageStatus==='quota-exceeded'?'storage.fullTitle':'storage.blockedTitle')}</div>
+                <p className="text-[12px] text-[var(--text-dim)] leading-relaxed mt-0.5">{t(store.storageStatus==='quota-exceeded'?'storage.fullMsg':'storage.blockedMsg')}</p>
+                <button onClick={()=>{store.setActiveView('settings');setOverviewChild(true);}}
+                  className="hit mt-2 h-9 px-3 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-[12px] font-bold text-[var(--text)]">
+                  {t('storage.exportNow')}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ═══════════════════ UNDO SNACKBAR ═══════════════════ */}
       <AnimatePresence>

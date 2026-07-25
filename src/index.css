@@ -49,7 +49,12 @@ body{font-family:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto
 /* Smooth, consistent easing for all interactive state changes */
 button,a,input,select,textarea,[role="button"]{transition-property:background-color,border-color,color,box-shadow,transform,opacity;transition-duration:.18s;transition-timing-function:cubic-bezier(.2,.8,.2,1)}
 button:active,[role="button"]:active{transform:scale(.985)}
-button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[role="button"]:focus-visible{outline:3px solid color-mix(in srgb,var(--primary) 34%,transparent);outline-offset:2px}
+/* Keyboard focus must stay visible (N9). `!important` is deliberate: ~58 controls
+   carry Tailwind's `focus:outline-none`, whose `.class:focus` specificity beats a
+   bare `element:focus-visible`, so without it keyboard users get no focus ring at
+   all. Nothing in the app sets a competing custom outline — focused inputs tint
+   their *border* instead — so this only ever restores a missing indicator. */
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[role="button"]:focus-visible,[tabindex]:focus-visible{outline:3px solid color-mix(in srgb,var(--primary) 34%,transparent)!important;outline-offset:2px!important}
 /* Momentum scrolling on touch + smoother scroll containers */
 .overflow-y-auto,.overflow-x-auto,.overflow-auto{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}

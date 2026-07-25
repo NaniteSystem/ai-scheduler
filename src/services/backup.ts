@@ -172,6 +172,8 @@ function gtdTaskIsValid(value: unknown): boolean {
     && optionalFieldIsValid(value, 'recurring', field => typeof field === 'string' && RECURRING_PATTERNS.has(field))
     && optionalFieldIsValid(value, 'recurFromCompletion', field => typeof field === 'boolean')
     && optionalFieldIsValid(value, 'completedPomodoros', field => Number.isInteger(field) && (field as number) >= 0)
+    && optionalFieldIsValid(value, 'actualMinutes', field => isFiniteNumber(field) && field >= 0)
+    && optionalFieldIsValid(value, 'trashedAt', dateTimeIsValid)
     && optionalFieldIsValid(value, 'todayFocusDate', dateIsValid)
     && optionalFieldIsValid(value, 'isTodayFocus', field => typeof field === 'boolean')
     && optionalFieldIsValid(value, 'isArchived', field => typeof field === 'boolean');
