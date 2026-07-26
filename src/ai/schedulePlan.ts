@@ -3,7 +3,8 @@ import type { PlanInput, GeneratedPlan, GeneratedDay, Goal, PlanIntensity } from
 // Explicit .ts extensions keep this module runnable under plain `node --experimental-strip-types` (unit tests).
 import { llmJson, AiOfflineError } from './llm.ts';
 import { lt } from '../utils/localized.ts';
-import { makeDayCtx, fillLifeBlocks, habitFiresOn, recurringFiresOn, hm } from '../scheduler/engine.ts';
+import { makeDayCtx, fillLifeBlocks, habitFiresOn, hm } from '../scheduler/engine.ts';
+import { isRecurring, recurringFiresOn } from '../domain/taskTransitions.ts';
 import { createId } from '../domain/id.ts';
 
 // ─── AI plan: hybrid "LLM decides strategy, local assembler guarantees precision" ───
@@ -103,7 +104,7 @@ function buildPrompt(input: PlanInput): string {
   const activeHabits = habits.filter(h => !h.archived);
   const rangeEnd = parseISO(range.end);
   const openTasks = tasks.filter(t =>
-    !t.recurring && t.status !== 'done' && t.status !== 'trash' && !t.isArchived &&
+    !isRecurring(t) && t.status !== 'done' && t.status !== 'trash' && !t.isArchived &&
     (t.dueDate || t.scheduledDate || t.priority <= 2));
   const datedTasks = openTasks.filter(t => {
     const d = (t.scheduledDate || t.dueDate || '').slice(0, 10);
@@ -215,7 +216,7 @@ export function assemble(input: PlanInput, strategy: AiStrategy): GeneratedPlan 
 
     // Recurring tasks stay formula-driven (their dates are not the AI's call).
     if (options.includeRecurring) for (const t of tasks) {
-      if (!t.recurring || t.status === 'done' || t.status === 'trash' || t.isArchived) continue;
+      if (!isRecurring(t) || t.status === 'done' || t.status === 'trash' || t.isArchived) continue;
       if (!recurringFiresOn(t, d)) continue;
       const dur = t.durationMinutes || 30;
       const slot = ctx.place(ctx.wake, dur);
@@ -227,7 +228,7 @@ export function assemble(input: PlanInput, strategy: AiStrategy): GeneratedPlan 
     // One-off tasks on AI-chosen dates.
     if (options.includeTasks) for (const p of tByDate.get(dateStr) || []) {
       const t = taskById.get(p.id)!;
-      if (t.recurring || t.status === 'done' || t.status === 'trash' || t.isArchived) continue;
+      if (isRecurring(t) || t.status === 'done' || t.status === 'trash' || t.isArchived) continue;
       const dur = Math.min(180, Math.max(15, t.durationMinutes || 30));
       const pref = clampTime(p.time, ctx.wake, ctx.sleep, ctx.wake + 60);
       const slot = ctx.place(pref, dur);

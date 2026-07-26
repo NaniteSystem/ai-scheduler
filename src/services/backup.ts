@@ -101,6 +101,25 @@ const GTD_STATUSES = new Set(['inbox', 'next-action', 'scheduled', 'someday-mayb
 const ENERGY_LEVELS = new Set(['deep', 'medium', 'shallow', 'any']);
 const TASK_CONTEXTS = new Set(['@home', '@work', '@phone', '@computer', '@errand', '@anywhere']);
 const RECURRING_PATTERNS = new Set(['daily', 'weekly', 'monthly', 'weekdays', 'weekends', 'custom']);
+const RECURRENCE_FREQS = new Set(['daily', 'weekly', 'monthly', 'yearly']);
+
+/** A structured repeat rule. Rejecting a malformed one matters more than most
+ *  fields: a bad interval or weekday list drives occurrence expansion. */
+function recurrenceRuleIsValid(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  return typeof value.freq === 'string' && RECURRENCE_FREQS.has(value.freq)
+    && Number.isFinite(value.interval) && (value.interval as number) >= 1
+    && optionalFieldIsValid(value, 'byWeekday', field => Array.isArray(field)
+      && field.every(day => Number.isInteger(day) && (day as number) >= 0 && (day as number) <= 6))
+    && optionalFieldIsValid(value, 'monthlyMode', field => field === 'monthday' || field === 'weekday')
+    && optionalFieldIsValid(value, 'weekdayOrdinal', field => Number.isInteger(field)
+      && ((field as number) === -1 || ((field as number) >= 1 && (field as number) <= 4)))
+    && optionalFieldIsValid(value, 'until', dateIsValid)
+    && optionalFieldIsValid(value, 'count', field => Number.isInteger(field) && (field as number) > 0)
+    && optionalFieldIsValid(value, 'fromCompletion', field => typeof field === 'boolean')
+    && optionalFieldIsValid(value, 'skipWeekends', field => typeof field === 'boolean')
+    && optionalFieldIsValid(value, 'exceptions', field => Array.isArray(field) && field.every(dateIsValid));
+}
 const PLAN_INTENSITIES = new Set(['light', 'balanced', 'intense']);
 const PLAN_BLOCK_TYPES = new Set(['goal', 'task', 'habit', 'essential', 'wellbeing', 'social', 'buffer', 'work']);
 const PLAN_SOURCE_KINDS = new Set(['goal', 'habit', 'task', 'life']);
@@ -170,6 +189,7 @@ function gtdTaskIsValid(value: unknown): boolean {
       && typeof subtask.title === 'string'
       && typeof subtask.done === 'boolean'))
     && optionalFieldIsValid(value, 'recurring', field => typeof field === 'string' && RECURRING_PATTERNS.has(field))
+    && optionalFieldIsValid(value, 'recurrenceRule', recurrenceRuleIsValid)
     && optionalFieldIsValid(value, 'recurFromCompletion', field => typeof field === 'boolean')
     && optionalFieldIsValid(value, 'completedPomodoros', field => Number.isInteger(field) && (field as number) >= 0)
     && optionalFieldIsValid(value, 'actualMinutes', field => isFiniteNumber(field) && field >= 0)
@@ -461,6 +481,8 @@ function normalizeSessions(value: unknown): Record<string, unknown>[] | null {
       || !optionalFieldIsValid(item, 'openEnd', field => typeof field === 'boolean')
       || !optionalFieldIsValid(item, 'taskId', field => typeof field === 'string')
       || !optionalFieldIsValid(item, 'recurrence', field => typeof field === 'string' && RECURRING_PATTERNS.has(field))
+      || !optionalFieldIsValid(item, 'recurrenceRule', recurrenceRuleIsValid)
+      || !optionalFieldIsValid(item, 'seriesAnchor', dateIsValid)
       || !optionalFieldIsValid(item, 'seriesId', field => typeof field === 'string')
       || !optionalFieldIsValid(item, 'progressLog', progressLogIsValid)
       || !optionalFieldIsValid(item, 'color', field => typeof field === 'string')

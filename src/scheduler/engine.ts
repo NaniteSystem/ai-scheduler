@@ -1,6 +1,9 @@
-import { addDays, parseISO, format, isWeekend, differenceInCalendarDays, getDay, getDate } from 'date-fns';
-import type { PlanInput, GeneratedPlan, GeneratedDay, GeneratedBlock, Goal, Habit, GTDTask } from '../types';
+import { addDays, parseISO, format, isWeekend, differenceInCalendarDays, getDay } from 'date-fns';
+import type { PlanInput, GeneratedPlan, GeneratedDay, GeneratedBlock, Goal, Habit } from '../types';
 import { createId } from '../domain/id.ts';
+import { isRecurring, recurringFiresOn } from '../domain/taskTransitions.ts';
+
+export { recurringFiresOn };
 
 // ─── Multi-week scheduling engine ───────────────────────────────────────────
 // Pure & deterministic so it is unit-testable and can be swapped for a real AI
@@ -24,21 +27,6 @@ export function habitFiresOn(h: Habit, date: Date): boolean {
     case 'weekly':   return diff % 7 === 0;
     case 'everyN':   return diff % Math.max(2, h.intervalDays || 2) === 0;
     default:         return true;
-  }
-}
-
-export function recurringFiresOn(t: GTDTask, date: Date): boolean {
-  const base = t.scheduledDate || t.dueDate || t.createdAt;
-  const b = parseISO(base);
-  const diff = differenceInCalendarDays(date, b);
-  if (diff < 0) return false;
-  switch (t.recurring) {
-    case 'daily':    return true;
-    case 'weekdays': return !isWeekend(date);
-    case 'weekends': return isWeekend(date);
-    case 'weekly':   return diff % 7 === 0;
-    case 'monthly':  return getDate(date) === getDate(b);
-    default:         return diff % 7 === 0;
   }
 }
 
@@ -196,7 +184,7 @@ function buildDay(input: PlanInput, dateStr: string, scheds: GoalSchedule[]): Ge
 
   // 6. Recurring tasks
   if (options.includeRecurring) for (const t of tasks) {
-    if (!t.recurring || t.status === 'done' || t.status === 'trash' || t.isArchived) continue;
+    if (!isRecurring(t) || t.status === 'done' || t.status === 'trash' || t.isArchived) continue;
     if (!recurringFiresOn(t, date)) continue;
     const dur = t.durationMinutes || 30;
     const slot = place(wake, dur);
@@ -207,7 +195,7 @@ function buildDay(input: PlanInput, dateStr: string, scheds: GoalSchedule[]): Ge
 
   // 7. One-off tasks (only on their scheduled/due date)
   if (options.includeTasks) for (const t of tasks) {
-    if (t.recurring || t.status === 'done' || t.status === 'trash' || t.isArchived) continue;
+    if (isRecurring(t) || t.status === 'done' || t.status === 'trash' || t.isArchived) continue;
     if ((t.scheduledDate || t.dueDate || '').slice(0, 10) !== dateStr) continue;
     const dur = t.durationMinutes || 30;
     const slot = place(wake, dur);

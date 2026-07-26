@@ -12,6 +12,7 @@ import { WeekGrid } from './WeekGrid';
 import { SelectMenu } from './ui/SelectMenu';
 import { extractNLDate } from '../utils/nlDate';
 import { createId } from '../domain/id';
+import { fromLegacyPattern } from '../domain/recurrenceRule';
 import { useStore } from '../store';
 
 const HOUR_H = 52; // px per hour (taller rows → bigger, easier-to-tap blocks; labels every 2h)
@@ -472,8 +473,15 @@ export function ScheduleView({ ws, days, sessions, goals, weekOffset, store, goa
       ...(d0.reminderMinutes >= 0 ? { reminderMinutes: d0.reminderMinutes } : {}),
       ...(d0.location.trim() ? { location: d0.location.trim() } : {}),
       ...(d0.url.trim() ? { url: d0.url.trim() } : {}),
-      ...(seriesId ? { seriesId } : {}),
-      ...(seriesId && d0.recurrence !== 'none' ? { recurrence: d0.recurrence as RecurringPattern } : {}),
+      ...(seriesId ? { seriesId, seriesAnchor: format(baseDate, 'yyyy-MM-dd') } : {}),
+      ...(seriesId && d0.recurrence !== 'none' ? {
+        recurrence: d0.recurrence as RecurringPattern,
+        // Store the structured rule alongside the legacy string so the series can
+        // be extended and reasoned about without re-deriving the weekday picks.
+        recurrenceRule: d0.recurrence === 'custom' && d0.weekdays.length
+          ? { freq: 'weekly' as const, interval: 1, byWeekday: [...d0.weekdays].sort((a, b) => a - b) }
+          : fromLegacyPattern(d0.recurrence as RecurringPattern),
+      } : {}),
     }));
     if (d0.sourceTaskId && newSessions.length === 1) {
       const sess = newSessions[0];

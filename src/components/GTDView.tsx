@@ -7,7 +7,7 @@ import { collectWeekStats, requestWeeklyReview, type WeeklyReviewText } from '..
 import { requestInboxTriage, type TriageSuggestion } from '../ai/inboxTriage';
 import { nextDueDate, useStore } from '../store';
 import { useT, useDateLocale } from '../i18n';
-import type { GTDTask, GTDStatus, Priority, TaskContext, RecurringPattern } from '../types';
+import type { GTDTask, GTDStatus, Priority, TaskContext, RecurrenceRule } from '../types';
 import { Drawer } from './ui/Drawer';
 import { SelectMenu } from './ui/SelectMenu';
 import { ensureWebNotifPermission } from '../utils/timerNotifications';
@@ -24,6 +24,9 @@ import { createId } from '../domain/id';
 import { fmtDur } from '../utils/duration';
 import { formatClock } from '../utils/time';
 import { hasTodayFocus } from '../domain/taskFocus';
+import { taskRule } from '../domain/taskTransitions';
+import { fromLegacyPattern } from '../domain/recurrenceRule';
+import { RecurrenceEditor, RecurrenceSummary } from './ui/RecurrenceEditor';
 
 const PRIORITY_CONFIG = {
   1: { label: 'P1', color: '#ef4444', bg: '#ef444420', dot: 'bg-red-500' },
@@ -81,7 +84,8 @@ function TaskCard({ task, compact = false, selecting = false, selected = false, 
   const isTodayDue = task.dueDate && isToday(parseISO(task.dueDate));
   const isTomorrowDue = task.dueDate && isTomorrow(parseISO(task.dueDate));
   const isFocusedToday = hasTodayFocus(task);
-  const nextRepeat = task.recurring ? nextDueDate(task.dueDate || task.scheduledDate || task.createdAt.slice(0, 10), task.recurring) : null;
+  const cardRule = taskRule(task);
+  const nextRepeat = cardRule ? nextDueDate(task.dueDate || task.scheduledDate || task.createdAt.slice(0, 10), cardRule) : null;
   const projectTitle = projects.find(project => project.id === task.projectId)?.title || task.project;
 
   // ── Mobile swipe: right = complete, left = delete ──
@@ -263,9 +267,9 @@ function TaskCard({ task, compact = false, selecting = false, selected = false, 
               </span>
             )}
             {/* Recurring */}
-            {task.recurring && (
+            {cardRule && (
               <span className="flex items-center gap-1 text-[10px] text-[var(--primary)]" title={tr('gtd.repeat')}>
-                <Repeat className="w-3 h-3" />{tr('gtd.repeat' + task.recurring.charAt(0).toUpperCase() + task.recurring.slice(1))}
+                <Repeat className="w-3 h-3" /><RecurrenceSummary rule={cardRule} />
               </span>
             )}
             {nextRepeat && (
@@ -426,7 +430,7 @@ function QuickCaptureBar({ onAdd }: { onAdd?: () => void }) {
         tags: parsed.tags || [],
         dueDate: parsed.dueDate,
         remindAt: parsed.remindAt,
-        recurring: parsed.recurring,
+        recurrenceRule: parsed.recurring ? fromLegacyPattern(parsed.recurring) : undefined,
       });
     }
     setInput('');
@@ -476,7 +480,8 @@ function EditTaskModal() {
 
 function EditTaskForm({ task }: { task: GTDTask }) {
   const tr = useT();
-  const { updateTask, processTask, closeEditTask, askConfirm, projects, lang } = useStore();
+  const { updateTask, processTask, closeEditTask, askConfirm, projects, lang, schedulePrefs } = useStore();
+  const weekStartsOn = schedulePrefs.weekStartsOn ?? 1;
 
   const [title, setTitle] = useState(task.title);
   const [notes, setNotes] = useState(task.notes || '');
@@ -490,8 +495,7 @@ function EditTaskForm({ task }: { task: GTDTask }) {
   const [subtasks, setSubtasks] = useState(task.subtasks || []);
   const [projectId, setProjectId] = useState(task.projectId || '');
   const [scheduledDate, setScheduledDate] = useState(task.scheduledDate || '');
-  const [recurring, setRecurring] = useState<RecurringPattern | ''>(task.recurring || '');
-  const [recurFromCompletion, setRecurFromCompletion] = useState(!!task.recurFromCompletion);
+  const [recurrenceRule, setRecurrenceRule] = useState<RecurrenceRule | null>(taskRule(task) ?? null);
   const [remindAt, setRemindAt] = useState(task.remindAt ? task.remindAt.slice(0, 16) : '');
   const [tagsStr, setTagsStr] = useState((task.tags || []).map(t => `#${t}`).join(' '));
   const [titleError, setTitleError] = useState(false);
@@ -500,10 +504,11 @@ function EditTaskForm({ task }: { task: GTDTask }) {
   const initialDraft = useRef(JSON.stringify({
     title: task.title, notes: task.notes || '', dueDate: task.dueDate || '', priority: task.priority,
     context: task.context || '', duration: task.durationMinutes || 0, energy: task.energyLevel || 'any', status: task.status,
-    subtasks: task.subtasks || [], projectId: task.projectId || '', scheduledDate: task.scheduledDate || '', recurring: task.recurring || '',
-    recurFromCompletion: !!task.recurFromCompletion, remindAt: task.remindAt ? task.remindAt.slice(0, 16) : '', tagsStr: (task.tags || []).map(t => `#${t}`).join(' '),
+    subtasks: task.subtasks || [], projectId: task.projectId || '', scheduledDate: task.scheduledDate || '',
+    recurrenceRule: taskRule(task) ?? null,
+    remindAt: task.remindAt ? task.remindAt.slice(0, 16) : '', tagsStr: (task.tags || []).map(t => `#${t}`).join(' '),
   }));
-  const draftKey = JSON.stringify({ title, notes, dueDate, priority, context, duration, energy, status, subtasks, projectId, scheduledDate, recurring, recurFromCompletion, remindAt, tagsStr });
+  const draftKey = JSON.stringify({ title, notes, dueDate, priority, context, duration, energy, status, subtasks, projectId, scheduledDate, recurrenceRule, remindAt, tagsStr });
   const requestClose = () => {
     if (draftKey === initialDraft.current && !newSub) { closeEditTask(); return; }
     askConfirm({ title: tr('gtd.discardChangesTitle'), message: tr('gtd.discardChangesMsg'), confirmLabel: tr('gtd.discardChanges'), danger: true, onConfirm: closeEditTask });
@@ -523,8 +528,9 @@ function EditTaskForm({ task }: { task: GTDTask }) {
       project: undefined,
       scheduledDate: scheduledDate || undefined,
       subtasks,
-      recurring: recurring || undefined,
-      recurFromCompletion: recurring && recurFromCompletion ? true : undefined,
+      recurrenceRule: recurrenceRule || undefined,
+      recurring: undefined,
+      recurFromCompletion: undefined,
       remindAt: remindAt || undefined,
       tags: tagsStr.split(/[\s,]+/).map(s => s.replace(/^#/, '').trim()).filter(Boolean),
     });
@@ -646,25 +652,16 @@ function EditTaskForm({ task }: { task: GTDTask }) {
             </div>
           </div>
 
-          {/* Repeat + Reminder */}
+          {/* Repeat */}
+          <RecurrenceEditor
+            value={recurrenceRule}
+            onChange={setRecurrenceRule}
+            anchorDate={dueDate || scheduledDate || task.createdAt.slice(0, 10)}
+            weekStartsOn={weekStartsOn}
+          />
+
+          {/* Reminder */}
           <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-wider block mb-1.5">{tr('gtd.repeat')}</label>
-              <SelectMenu value={recurring} onChange={(v) => setRecurring(v as RecurringPattern | '')} ariaLabel={tr('gtd.repeat')}
-                options={[
-                  { value: '', label: tr('gtd.repeatNone') },
-                  { value: 'daily', label: tr('gtd.repeatDaily') },
-                  { value: 'weekdays', label: tr('gtd.repeatWeekdays') },
-                  { value: 'weekly', label: tr('gtd.repeatWeekly') },
-                  { value: 'monthly', label: tr('gtd.repeatMonthly') },
-                ]} />
-              {recurring && (
-                <button type="button" onClick={() => setRecurFromCompletion(v => !v)}
-                  className={`mt-1.5 h-6 px-2 rounded-md text-[10px] font-bold transition-colors ${recurFromCompletion ? 'bg-[var(--primary)]/15 text-[var(--primary)]' : 'bg-[var(--surface-2)] text-[var(--text-dim)] hover:text-[var(--text)]'}`}>
-                  {recurFromCompletion ? '✓ ' : ''}{tr('gtd.repeatFromDone')}
-                </button>
-              )}
-            </div>
             <div>
               <label className="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-wider mb-1.5 flex items-center justify-between">
                 {tr('gtd.reminder')}

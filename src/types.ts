@@ -97,8 +97,13 @@ export interface Session {
   tasks: { task: string; durationMin: number }[];
   sessionType: SessionType;
   status: SessionStatus;
-  recurrence?: RecurringPattern;   // if part of a repeating series
+  /** @deprecated superseded by `recurrenceRule`. */
+  recurrence?: RecurringPattern;
+  /** Structured repeat rule for the series this session belongs to. */
+  recurrenceRule?: RecurrenceRule;
   seriesId?: string;               // groups sessions created from one repeat rule OR multi-day instances
+  /** First date of the series — the anchor every occurrence is measured from. */
+  seriesAnchor?: string;
   progressLog?: { metric: string; value: number; feeling: 'bad'|'ok'|'good'|'great'; notes?: string };
   // ── Optional calendar-style fields ──
   color?: string;                  // custom block color; overrides goal color when set
@@ -165,7 +170,41 @@ export interface Project {
 export type Priority = 1 | 2 | 3 | 4; // P1=urgent, P4=none
 export type EnergyLevel = 'deep' | 'medium' | 'shallow' | 'any';
 export type TaskContext = '@home' | '@work' | '@phone' | '@computer' | '@errand' | '@anywhere';
+/** @deprecated Flat pattern kept only so older tasks/sessions and backups still
+ *  load; `RecurrenceRule` replaced it. See `domain/recurrenceRule.ts`. */
 export type RecurringPattern = 'daily' | 'weekly' | 'monthly' | 'weekdays' | 'weekends' | 'custom';
+
+export type RecurrenceFreq = 'daily' | 'weekly' | 'monthly' | 'yearly';
+
+/**
+ * A repeat rule with enough structure to express what people actually ask for
+ * ("every Tue and Thu until 31 Dec", "every 3 days", "the 2nd Tuesday of the
+ * month"), and to round-trip through RFC 5545 RRULE for calendar export.
+ *
+ * Dates are 'yyyy-MM-dd'. Weekdays are 0=Sunday … 6=Saturday, matching
+ * `Date.getDay()`.
+ */
+export interface RecurrenceRule {
+  freq: RecurrenceFreq;
+  /** Repeat every N periods. Always >= 1. */
+  interval: number;
+  /** Weekly: which weekdays fire. Empty means "same weekday as the anchor". */
+  byWeekday?: number[];
+  /** Monthly: repeat on the same day number, or on the nth weekday. */
+  monthlyMode?: 'monthday' | 'weekday';
+  /** Monthly weekday mode: 1–4 = first–fourth, -1 = last. */
+  weekdayOrdinal?: number;
+  /** Last date the series may produce, inclusive. */
+  until?: string;
+  /** Stop after this many occurrences, counting the anchor. */
+  count?: number;
+  /** Count the next date from when the task was completed, not when it was due. */
+  fromCompletion?: boolean;
+  /** Move occurrences landing on Sat/Sun to the next weekday. */
+  skipWeekends?: boolean;
+  /** Occurrence dates the user skipped without ending the series. */
+  exceptions?: string[];
+}
 
 export interface GTDTask {
   id: string;
@@ -191,8 +230,12 @@ export interface GTDTask {
   project?: string;
   tags?: string[];
   subtasks?: { id: string; title: string; done: boolean }[];
+  /** @deprecated superseded by `recurrenceRule`; kept so old backups still load. */
   recurring?: RecurringPattern;
-  recurFromCompletion?: boolean;   // Todoist "every!": next occurrence counts from completion, not due date
+  /** @deprecated moved into `recurrenceRule.fromCompletion`. */
+  recurFromCompletion?: boolean;
+  /** Structured repeat rule. Anchored on `dueDate` (or the creation date). */
+  recurrenceRule?: RecurrenceRule;
   completedPomodoros?: number;
   /** Real time booked against this task by the focus timer, in minutes.
    *  Kept separate from `durationMinutes`, which stays the up-front estimate. */

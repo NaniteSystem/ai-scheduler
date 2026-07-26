@@ -26,6 +26,9 @@ import { Drawer } from './components/ui/Drawer';
 import { fmtHours, fmtDur } from './utils/duration';
 import { formatClock } from './utils/time';
 import { hasTodayFocus } from './domain/taskFocus';
+import { isRecurring, taskRule } from './domain/taskTransitions';
+import { fromLegacyPattern } from './domain/recurrenceRule';
+import { RecurrenceSummary } from './components/ui/RecurrenceEditor';
 
 const GTDView = lazy(() => import('./components/GTDView').then(module => ({ default: module.GTDView })));
 const HabitsView = lazy(() => import('./components/HabitsView').then(module => ({ default: module.HabitsView })));
@@ -230,6 +233,7 @@ export default function App(){
   };
   const[captureOpen,setCaptureOpen]=useState(false);
   const[searchOpen,setSearchOpen]=useState(false);
+  const[deleteScopeFor,setDeleteScopeFor]=useState<string|null>(null);
   const[quickHabitOpen,setQuickHabitOpen]=useState(false);
   const[logMetric,setLogMetric]=useState('progress');
   const[logValue,setLogValue]=useState('1');
@@ -305,6 +309,7 @@ export default function App(){
   useBackClose(quickHabitOpen,()=>setQuickHabitOpen(false));
   useBackClose(!!store.timerLauncher,store.closeTimerLauncher);
   useBackClose(store.timerAssignmentOpen,store.closeTimerAssignment);
+  useBackClose(!!deleteScopeFor,()=>setDeleteScopeFor(null));
   useBackClose(!!store.sessionModalId,store.closeSessionModal);
   useBackClose(store.logOpen,store.closeLog);
   useBackClose(!!store.gtdEditTaskId,store.closeEditTask);
@@ -368,7 +373,7 @@ export default function App(){
     const parsed=parseTaskCapture(raw);
     const newId=store.captureTask(parsed.title,parsed.durationMinutes);
     if(parsed.priority||parsed.context||parsed.tags?.length||parsed.dueDate||parsed.remindAt||parsed.recurring){
-      store.updateTask(newId,{priority:parsed.priority||3,context:parsed.context,tags:parsed.tags||[],dueDate:parsed.dueDate,remindAt:parsed.remindAt,recurring:parsed.recurring});
+      store.updateTask(newId,{priority:parsed.priority||3,context:parsed.context,tags:parsed.tags||[],dueDate:parsed.dueDate,remindAt:parsed.remindAt,recurrenceRule:parsed.recurring?fromLegacyPattern(parsed.recurring):undefined});
     }
     setQt('');
   };
@@ -763,8 +768,7 @@ export default function App(){
   const activeGoals=goals.filter(g=>(g.status??'active')==='active');
   const trackedHabits=habits.filter(h=>!h.archived);
   const openTasks=gtdTasks.filter(t=>t.status!=='done'&&t.status!=='trash'&&!t.isArchived);
-  const recurringTasks=openTasks.filter(t=>t.recurring);
-  const repeatLabel=(p:string)=>t('gtd.repeat'+p.charAt(0).toUpperCase()+p.slice(1));
+  const recurringTasks=openTasks.filter(isRecurring);
   return <div className="px-4 md:px-10 py-6 md:py-8 max-w-[1300px] space-y-7">
   <div className="anim-fade flex items-start justify-between gap-3">
     <div><h1 className="display text-[30px] md:text-[44px] text-[var(--text)]">{t('profileHub.title',{name:userName||'Nebulla'})}</h1><p className="text-[14px] text-[var(--text-dim)] mt-1">{t('profileHub.subtitle',{n:sessions.filter(s=>s.status==='done').length})}</p></div>
@@ -861,7 +865,7 @@ export default function App(){
       <button key={tk.id} onClick={()=>{store.setActiveView('inbox');setOverviewChild(true);}} className="w-full flex items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5 text-left hover:border-[var(--primary)] transition-colors">
         <Repeat2 className="w-4 h-4 text-[var(--primary)] shrink-0"/>
         <span className="flex-1 text-[13px] text-[var(--text)] truncate">{tk.title}</span>
-        <span className="text-[10px] font-bold text-[var(--primary)] bg-[var(--primary)]/10 px-2 py-1 rounded-md shrink-0">{repeatLabel(tk.recurring!)}</span>
+        <span className="text-[10px] font-bold text-[var(--primary)] bg-[var(--primary)]/10 px-2 py-1 rounded-md shrink-0"><RecurrenceSummary rule={taskRule(tk)!}/></span>
       </button>
     ))}</div>
   </div>}
@@ -1038,15 +1042,40 @@ export default function App(){
           <button onClick={()=>{store.openTimerLauncher({linkType:'session',linkId:s.id,label:s.title});store.closeSessionModal();}} className="flex-1 min-w-0 h-10 rounded-xl bg-[var(--primary)]/10 text-[var(--primary)] border border-[var(--primary)]/20 text-[12px] font-bold flex items-center justify-center gap-1.5 hover:bg-[var(--primary)]/20 transition-colors"><Timer className="w-4 h-4 shrink-0"/><span className="truncate">{t('timer.focus')}</span></button>
           <button onClick={()=>store.requestEditSession(s.id)} className="flex-1 min-w-0 h-10 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text)] text-[12px] font-bold flex items-center justify-center gap-1.5 hover:text-[var(--text)] hover:bg-[var(--border)] transition-all"><Edit2 className="w-4 h-4 shrink-0"/><span className="truncate">{t('sm.edit')}</span></button>
           <button aria-label={t('common.delete')} onClick={()=>{
-            if(s.seriesId){
-              store.askConfirm({title:t('sm.delSeriesTitle'),message:t('sm.delSeriesMsg'),confirmLabel:t('sm.delSeriesBtn'),danger:true,onConfirm:()=>{store.deleteSeries(s.seriesId!);store.closeSessionModal();}});
-              return;
-            }
+            // A repeating block needs a scope: deleting one occurrence, the tail,
+            // and the whole series are three different intentions (D13).
+            if(s.seriesId){ setDeleteScopeFor(s.id); return; }
             store.askConfirm({title:t('sm.delTitle'),message:t('sm.delMsg'),confirmLabel:t('common.delete'),danger:true,onConfirm:()=>{store.deleteSession(s.id);store.closeSessionModal();}});
           }} className="w-10 h-10 shrink-0 rounded-xl bg-red-500/10 text-red-400 border border-red-500/20 grid place-items-center hover:bg-red-500/20 transition-colors"><X className="w-4 h-4"/></button>
         </div>
+        {s.seriesId&&<button onClick={()=>{store.skipSessionOccurrence(s.id);store.closeSessionModal();}}
+          className="w-full h-10 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text-dim)] text-[12px] font-bold flex items-center justify-center gap-1.5 hover:text-[var(--text)]">
+          <RotateCcw className="w-4 h-4"/>{t('rec.skipThis')}
+        </button>}
       </div>
     </Drawer>})()}
+
+    {/* ═══ DELETE SCOPE FOR A REPEATING BLOCK (D13) ═══ */}
+    {deleteScopeFor&&(()=>{
+      const target=sessions.find(x=>x.id===deleteScopeFor);
+      if(!target) return null;
+      const run=(scope:'this'|'future'|'all')=>{
+        store.deleteSessionScoped(target.id,scope);
+        setDeleteScopeFor(null);
+        store.closeSessionModal();
+      };
+      return <Drawer open onClose={()=>setDeleteScopeFor(null)} title={t('rec.deleteScope')}>
+        <div className="p-4 space-y-2">
+          {([['this','rec.scopeThis'],['future','rec.scopeFuture'],['all','rec.scopeAll']] as const).map(([scope,key])=>(
+            <button key={scope} onClick={()=>run(scope)}
+              className="w-full h-12 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-[13px] font-semibold text-[var(--text)] hover:border-red-500/40 hover:text-red-400 transition-colors">
+              {t(key)}
+            </button>
+          ))}
+          <button onClick={()=>setDeleteScopeFor(null)} className="w-full h-11 rounded-xl text-[13px] font-bold text-[var(--text-dim)]">{t('common.cancel')}</button>
+        </div>
+      </Drawer>;
+    })()}
 
     {store.logOpen&&(()=>{const s=sessions.find(x=>x.id===store.loggingSessionId);if(!s)return null;
       const submit=()=>{

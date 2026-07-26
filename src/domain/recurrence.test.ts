@@ -42,14 +42,31 @@ const base = (over: Partial<Session>): Session => ({
   assert.equal(extendRecurringSeries(series, today, id).length, 0);
 }
 
-// 'custom' recurrence is skipped (weekday set can't be reconstructed).
+// 'custom' series used to be dropped because the weekday set was never stored.
+// The occurrences already on the calendar spell it out, so the set is recovered
+// from the group and the series keeps extending on those same weekdays.
 {
   const today = new Date(2026, 6, 20);
   const series = [
-    base({ id: 's1', date: '2026-07-01', seriesId: 'sr4', recurrence: 'custom' }),
-    base({ id: 's2', date: '2026-07-22', seriesId: 'sr4', recurrence: 'custom' }),
+    base({ id: 's1', date: '2026-07-01', seriesId: 'sr4', recurrence: 'custom' }),   // Wednesday
+    base({ id: 's2', date: '2026-07-22', seriesId: 'sr4', recurrence: 'custom' }),   // Wednesday
   ];
-  assert.equal(extendRecurringSeries(series, today, id).length, 0);
+  const added = extendRecurringSeries(series, today, id);
+  assert.ok(added.length > 0, 'custom series must extend');
+  assert.ok(added.every(s => new Date(s.date + 'T00:00:00').getDay() === 3), 'only Wednesdays');
+  assert.equal(added[0].date, '2026-07-29');
+}
+
+// A multi-weekday 'custom' series recovers every weekday it occupies.
+{
+  const today = new Date(2026, 6, 20);
+  const series = [
+    base({ id: 's1', date: '2026-07-06', seriesId: 'sr4b', recurrence: 'custom' }),  // Monday
+    base({ id: 's2', date: '2026-07-08', seriesId: 'sr4b', recurrence: 'custom' }),  // Wednesday
+    base({ id: 's3', date: '2026-07-27', seriesId: 'sr4b', recurrence: 'custom' }),  // Monday
+  ];
+  const days = new Set(extendRecurringSeries(series, today, id).map(s => new Date(s.date + 'T00:00:00').getDay()));
+  assert.deepEqual([...days].sort(), [1, 3]);
 }
 
 // A lapsed series (tail already in the past) is not silently resurrected.

@@ -5,12 +5,13 @@ import type { Goal, Session, GTDTask, GTDStatus, Priority, TaskContext, Schedule
 import { getProvider, horizonRange } from './scheduler';
 import { hapticSuccess, hapticTick } from './utils/haptics';
 import { createId } from './domain/id';
-import { removeSessions, transitionSession, transitionTaskStatus } from './domain/taskTransitions';
+import { isRecurring, removeSessions, transitionSession, transitionTaskStatus } from './domain/taskTransitions';
 import { extendRecurringSeries } from './domain/recurrence';
 import { todayFocusKey } from './domain/taskFocus';
 import { removeHabitGroup } from './domain/habitGroups';
 import { migrateLegacyProjects } from './domain/projects';
 import { emptyTrash, purgeExpiredTrash, purgeTask } from './domain/trash';
+import { skipOccurrence } from './domain/recurrenceRule';
 import { CURRENT_STORE_VERSION, DEFAULT_LIFE_BLOCKS, migratePersistedState } from './services/persistence';
 import { restoreBackupState } from './services/backup';
 import { onStorageStatus, safeStorage, storageStatus, type StorageStatus } from './services/storage';
@@ -378,6 +379,10 @@ interface S {
   addSessions: (s: Session[]) => void;
   deleteSession: (id: string) => void;
   deleteSeries: (seriesId: string) => void;
+  /** Delete one occurrence, this one and every later one, or the whole series. */
+  deleteSessionScoped: (id: string, scope: 'this' | 'future' | 'all') => void;
+  /** Drop a single date from a series without ending it (D11). */
+  skipSessionOccurrence: (id: string) => void;
   updateSession: (id: string, p: Partial<Session>) => void;
   moveSession: (id: string, newDate: string, newHour?: number, newMinute?: number) => void;
   resizeSession: (id: string, newDuration: number) => void;
@@ -619,6 +624,39 @@ export const useStore = create<S>()(persist((set) => ({
     const ids = new Set(s.sessions.filter((x) => x.seriesId === seriesId).map((x) => x.id));
     return removeSessions(s, ids);
   }),
+  deleteSessionScoped: (id, scope) => set((s) => {
+    const target = s.sessions.find((x) => x.id === id);
+    if (!target) return {};
+    if (scope === 'this' || !target.seriesId) return removeSessions(s, new Set([id]));
+    const inSeries = s.sessions.filter((x) => x.seriesId === target.seriesId);
+    const doomed = scope === 'all' ? inSeries : inSeries.filter((x) => x.date >= target.date);
+    const next = removeSessions(s, new Set(doomed.map((x) => x.id)));
+    // "This and future" must also stop the rule from refilling the dates it just
+    // removed, so cap the series the day before this occurrence.
+    if (scope === 'future') {
+      const cutoff = format(addDays(parseISO(target.date), -1), 'yyyy-MM-dd');
+      return {
+        ...next,
+        sessions: next.sessions.map((session) => session.seriesId === target.seriesId && session.recurrenceRule
+          ? { ...session, recurrenceRule: { ...session.recurrenceRule, until: cutoff } }
+          : session),
+      };
+    }
+    return next;
+  }),
+  skipSessionOccurrence: (id) => set((s) => {
+    const target = s.sessions.find((x) => x.id === id);
+    if (!target?.seriesId) return {};
+    const next = removeSessions(s, new Set([id]));
+    // Record the skip on every sibling so a later refill doesn't recreate it.
+    return {
+      ...next,
+      sessions: next.sessions.map((session) => {
+        if (session.seriesId !== target.seriesId || !session.recurrenceRule) return session;
+        return { ...session, recurrenceRule: skipOccurrence(session.recurrenceRule, target.date) };
+      }),
+    };
+  }),
   updateSession: (id, p) => set((s) => transitionSession(s, id, p)),
   moveSession: (id, newDate, newHour, newMinute) => set((s) => transitionSession(s, id, {
     date: newDate,
@@ -666,7 +704,7 @@ export const useStore = create<S>()(persist((set) => ({
     // short rollback window, including a linked calendar session, so a stray
     // tap never turns into silent data loss. Recurring completion deliberately
     // skips this because it creates the next occurrence.
-    if (status === 'done' && before && before.status !== 'done' && !before.recurring) {
+    if (status === 'done' && before && before.status !== 'done' && !isRecurring(before)) {
       const sessionSnapshots = s.sessions
         .filter(session => session.taskId === id || session.id === before.sessionId)
         .map(session => ({ id: session.id, status: session.status }));
@@ -918,7 +956,7 @@ export const useStore = create<S>()(persist((set) => ({
         newSessions.push({
           id: createId('session'),
           goalId: b.sourceKind === 'goal' && b.sourceId ? b.sourceId : '',
-          ...(sourceTask && !sourceTask.recurring ? { taskId: sourceTask.id } : {}),
+          ...(sourceTask && !isRecurring(sourceTask) ? { taskId: sourceTask.id } : {}),
           date: day.date,
           startHour: Math.floor(b.startMinutes / 60) % 24,
           startMinute: b.startMinutes % 60,

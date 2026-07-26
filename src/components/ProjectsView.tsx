@@ -18,6 +18,7 @@ import { localDateKey } from '../domain/date';
 import { deriveProjectHealth } from '../domain/projects';
 import { useDateLocale, useT } from '../i18n';
 import { useStore } from '../store';
+import { fromLegacyPattern } from '../domain/recurrenceRule';
 import type { GTDTask, Project, ProjectHealth, ProjectStatus } from '../types';
 import { parseTaskCapture } from '../utils/taskCapture';
 
@@ -144,7 +145,7 @@ export function ProjectsView({ onBack }: { onBack: () => void }) {
       ...(parsed.tags?.length ? { tags: parsed.tags } : {}),
       ...(parsed.dueDate ? { dueDate: parsed.dueDate } : {}),
       ...(parsed.remindAt ? { remindAt: parsed.remindAt } : {}),
-      ...(parsed.recurring ? { recurring: parsed.recurring } : {}),
+      ...(parsed.recurring ? { recurrenceRule: fromLegacyPattern(parsed.recurring) } : {}),
     });
     setTaskTitles(current => ({ ...current, [projectId]: '' }));
   };

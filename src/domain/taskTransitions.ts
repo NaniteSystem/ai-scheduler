@@ -1,36 +1,55 @@
-import { addDays, addMonths, addWeeks, format, isWeekend, parseISO } from 'date-fns';
-import type { GTDStatus, GTDTask, RecurringPattern, Session } from '../types.ts';
+import type { GTDStatus, GTDTask, RecurrenceRule, RecurringPattern, Session } from '../types.ts';
 import { createId } from './id.ts';
+import { dateKey, fromLegacyPattern, nextOccurrence, occurrences } from './recurrenceRule.ts';
 
 export interface TaskSessionState {
   gtdTasks: GTDTask[];
   sessions: Session[];
 }
 
-/** Next future occurrence for a recurring task. */
-export function nextDueDate(base: string | undefined, pattern: RecurringPattern, today: Date = new Date()): string {
-  const step = (from: Date): Date => {
-    switch (pattern) {
-      case 'daily': return addDays(from, 1);
-      case 'weekly': return addWeeks(from, 1);
-      case 'monthly': return addMonths(from, 1);
-      case 'weekdays': {
-        let date = addDays(from, 1);
-        while (isWeekend(date)) date = addDays(date, 1);
-        return date;
-      }
-      case 'weekends': {
-        let date = addDays(from, 1);
-        while (!isWeekend(date)) date = addDays(date, 1);
-        return date;
-      }
-      default: return addWeeks(from, 1);
-    }
-  };
-  const todayKey = format(today, 'yyyy-MM-dd');
-  let date = step(base ? parseISO(base) : today);
-  while (format(date, 'yyyy-MM-dd') <= todayKey) date = step(date);
-  return format(date, 'yyyy-MM-dd');
+/** The rule a task repeats by, upgrading a legacy flat pattern on the fly. */
+export function taskRule(task: GTDTask): RecurrenceRule | undefined {
+  if (task.recurrenceRule) return task.recurrenceRule;
+  if (task.recurring) return fromLegacyPattern(task.recurring, task.recurFromCompletion);
+  return undefined;
+}
+
+/** Does this task repeat? Checks both the structured rule and the legacy field —
+ *  testing `task.recurring` alone silently misses every rule-based task. */
+export const isRecurring = (task: GTDTask): boolean => !!task.recurrenceRule || !!task.recurring;
+
+/** Does the rule still fire on `date`? Used by the planners to lay out repeats. */
+export function recurringFiresOn(task: GTDTask, date: Date): boolean {
+  const rule = taskRule(task);
+  if (!rule) return false;
+  const anchor = (task.scheduledDate || task.dueDate || task.createdAt).slice(0, 10);
+  const key = dateKey(date);
+  if (key < anchor) return false;
+  // A single-date lookup only needs the window around that date.
+  return occurrences(rule, anchor, 1, key)[0] === key;
+}
+
+/**
+ * Next future occurrence for a recurring task, or null once the series has run
+ * out (an `until` date or occurrence `count` was reached).
+ *
+ * A `fromCompletion` rule re-anchors on today, which is what makes "every 3 days
+ * after I finish it" drift with actual behaviour instead of tracking a fixed
+ * calendar. Everything else stays anchored on the original due date so a late
+ * completion doesn't shift the whole series.
+ */
+export function nextDueDate(
+  base: string | undefined,
+  rule: RecurrenceRule | RecurringPattern,
+  today: Date = new Date(),
+): string | null {
+  const r = typeof rule === 'string' ? fromLegacyPattern(rule) : rule;
+  const todayKey = dateKey(today);
+  const anchor = r.fromCompletion || !base ? todayKey : base;
+  // Never propose a date in the past: a task completed weeks late should land on
+  // its next upcoming slot, not on one that already went by.
+  const cursor = anchor > todayKey ? anchor : todayKey;
+  return nextOccurrence(r, anchor, cursor);
 }
 
 export function linkedTaskId(session: Session, tasks: GTDTask[]): string | undefined {
@@ -73,11 +92,17 @@ export function transitionTaskStatus(
       ? state.sessions.filter(session => session.taskId !== taskId && session.id !== original.sessionId)
     : state.sessions;
 
-  if (status !== 'done' || original.status === 'done' || !original.recurring) {
+  const rule = taskRule(original);
+  if (status !== 'done' || original.status === 'done' || !rule) {
     return { gtdTasks: tasks, sessions };
   }
 
-  const dueDate = nextDueDate(original.recurFromCompletion ? undefined : original.dueDate, original.recurring, now);
+  // A bounded series (until / count) eventually stops producing dates. When it
+  // does, completing the last occurrence simply finishes the task instead of
+  // spawning an orphan with no due date.
+  const dueDate = nextDueDate(original.dueDate, rule, now);
+  if (!dueDate) return { gtdTasks: tasks, sessions };
+
   const next: GTDTask = {
     ...original,
     id: idFactory('task'),
@@ -141,7 +166,7 @@ export function transitionSession(
   }
   if (before.status === 'done' && after.status !== 'done') {
     const task = next.gtdTasks.find(item => item.id === taskId);
-    if (task?.status === 'done' && !task.recurring) {
+    if (task?.status === 'done' && !isRecurring(task)) {
       next = {
         ...next,
         gtdTasks: next.gtdTasks.map(item => item.id === taskId

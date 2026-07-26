@@ -4,7 +4,30 @@ This project uses Semantic Versioning (`MAJOR.MINOR.PATCH`). A version is raised
 
 ## Unreleased
 
-Critical-defect pass from the feature audit (`docs/FEATURE-AUDIT-2026-07-26.md`).
+Audit follow-up (`docs/FEATURE-AUDIT-2026-07-26.md`): critical defects, then the
+recurrence rework.
+
+### Recurring tasks and events
+
+`RecurringPattern` was a flat six-value enum, so a repeat could not say more than
+"daily/weekly/monthly". It is replaced by a structured `RecurrenceRule`:
+
+- Weekly repeats on chosen weekdays ("every Tue and Thu").
+- Arbitrary intervals ("every 3 days", "every 6 weeks").
+- Monthly by day-of-month or by rule ("the 2nd Tuesday", "the last Friday").
+- Yearly repeats.
+- A series can end on a date or after N occurrences.
+- A single occurrence can be skipped without breaking the series.
+- Deleting a repeating block asks for a scope: this one, this and future, or all.
+- The editor previews the next five dates and states the rule in plain language.
+- Rules export as RFC 5545 `RRULE` for calendar interchange.
+
+Short months and non-leap years are skipped rather than silently clamped, so "the
+31st, monthly" no longer drifts to the 28th. Legacy `custom` series — whose
+weekday set was never stored — recover it from the occurrences already on the
+calendar instead of being dropped from the refill pass.
+
+### Critical defects
 
 - **Reminders now fire on time on Android 12+.** `SCHEDULE_EXACT_ALARM` was never
   declared, so the OS silently downgraded every reminder to an inexact alarm it

@@ -1,7 +1,8 @@
-import type { LifeBlock } from '../types.ts';
+import type { LifeBlock, RecurringPattern } from '../types.ts';
 import { migrateLegacyProjects } from '../domain/projects.ts';
+import { fromLegacyPattern } from '../domain/recurrenceRule.ts';
 
-export const CURRENT_STORE_VERSION = 12;
+export const CURRENT_STORE_VERSION = 13;
 
 export const DEFAULT_LIFE_BLOCKS: LifeBlock[] = [
   { id:'sleep', label:'Sleep', emoji:'😴', color:'#6366f1', category:'essential', hoursPerDay:8, minHours:4, maxHours:14, recommended:8, enabled:true, flexible:false, fixedTime:'23:00', description:'Quality rest is the foundation of productivity' },
@@ -124,6 +125,49 @@ export function migratePersistedState(persisted: unknown, version: number, today
     next.gtdTasks = next.gtdTasks.map((task) => isRecord(task) && task.status === 'trash' && !task.trashedAt
       ? { ...task, trashedAt: typeof task.updatedAt === 'string' ? task.updatedAt : stamp }
       : task);
+  }
+  // v13: the flat RecurringPattern enum becomes a structured RecurrenceRule, so
+  // repeats can finally express weekday sets, intervals and an end to the series.
+  // The old string is left in place — it is the only record of what the user
+  // originally chose, and dropping it would make a downgrade lossy.
+  if (version < 13) {
+    if (Array.isArray(next.gtdTasks)) {
+      next.gtdTasks = next.gtdTasks.map((task) => isRecord(task) && typeof task.recurring === 'string' && !task.recurrenceRule
+        ? { ...task, recurrenceRule: fromLegacyPattern(task.recurring as RecurringPattern, !!task.recurFromCompletion) }
+        : task);
+    }
+    if (Array.isArray(next.sessions)) {
+      // Sessions in a series are anchored on the earliest date that series has,
+      // so occurrence maths lines up with what was already materialized.
+      const anchors = new Map<string, string>();
+      const weekdays = new Map<string, Set<number>>();
+      for (const session of next.sessions) {
+        if (!isRecord(session) || typeof session.seriesId !== 'string' || typeof session.date !== 'string') continue;
+        const current = anchors.get(session.seriesId);
+        if (!current || session.date < current) anchors.set(session.seriesId, session.date);
+        const [y, m, d] = session.date.split('-').map(Number);
+        const set = weekdays.get(session.seriesId) ?? new Set<number>();
+        set.add(new Date(y, (m || 1) - 1, d || 1).getDay());
+        weekdays.set(session.seriesId, set);
+      }
+      next.sessions = next.sessions.map((session) => {
+        if (!isRecord(session) || typeof session.recurrence !== 'string' || session.recurrenceRule) return session;
+        const seriesId = typeof session.seriesId === 'string' ? session.seriesId : undefined;
+        const anchor = seriesId ? anchors.get(seriesId) : undefined;
+        // 'custom' never stored the weekdays the user picked, but the sessions it
+        // already produced spell them out. Recovering the set here is what lets
+        // these series keep extending on the right days instead of being dropped.
+        const observed = seriesId ? weekdays.get(seriesId) : undefined;
+        const rule = session.recurrence === 'custom' && observed && observed.size > 0
+          ? { freq: 'weekly' as const, interval: 1, byWeekday: [...observed].sort((a, b) => a - b) }
+          : fromLegacyPattern(session.recurrence as RecurringPattern);
+        return {
+          ...session,
+          recurrenceRule: rule,
+          ...(anchor ? { seriesAnchor: anchor } : {}),
+        };
+      });
+    }
   }
 
   return next;
