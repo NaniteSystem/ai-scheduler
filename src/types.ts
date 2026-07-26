@@ -220,10 +220,17 @@ export interface GTDTask {
   updatedAt?: string;
   durationMinutes?: number;
   dueDate?: string;
+  /** Time of day the task is due, 'HH:MM'. Separate from `dueDate` so a task can
+   *  be "due Friday" without pretending to know an hour. */
+  dueTime?: string;
   scheduledDate?: string;
   completedAt?: string;
   energyLevel?: EnergyLevel;
-  remindAt?: string;     // ISO datetime to fire a local notification reminder
+  /** One-off absolute reminder, ISO datetime. Set by "remind me at …" capture. */
+  remindAt?: string;
+  /** Relative reminders: minutes before the due datetime. 0 = at the due time.
+   *  Multiple entries are allowed ("a day before" and "15 minutes before"). */
+  reminders?: number[];
   context?: TaskContext;
   projectId?: string;    // operational container; Goals remain outcome-oriented
   /** @deprecated migrated to projectId; retained for older backup compatibility. */

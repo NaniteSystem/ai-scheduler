@@ -4,7 +4,7 @@ import { App as CapacitorApp } from '@capacitor/app';
 import { useStore, habitDueOn, habitStreak, dailyCompletion, goalInsight, goalProgressPct, goalStreak, milestoneReached } from './store';
 import { useT, useDateLocale } from './i18n';
 import { useEffectiveTheme } from './hooks/useEffectiveTheme';
-import { syncReminders } from './utils/notifications';
+import { initReminderActionListener, syncReminders } from './utils/notifications';
 import { syncWidget } from './utils/widget';
 import { initTimerActionListener } from './utils/timerNotifications';
 import { popHardwareBack, useBackClose } from './hooks/useHardwareBack';
@@ -205,7 +205,7 @@ export default function App(){
   // Trash is a 30-day window, not an archive: expire it once per launch so
   // deleted tasks stop accumulating in localStorage forever.
   useEffect(()=>{ store.purgeExpiredTrash(); },[]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(()=>{ initTimerActionListener(); },[]);
+  useEffect(()=>{ initTimerActionListener(); initReminderActionListener(); },[]);
   useEffect(()=>{ if(store.pendingGoalId){ setSelectedGoalId(store.pendingGoalId); store.setPendingGoalId(null); } },[store.pendingGoalId]);
   const[selectedGoalId,setSelectedGoalId]=useState<string|null>(null);
   const[qt,setQt]=useState('');
@@ -296,8 +296,20 @@ export default function App(){
   useEffect(()=>{
     let h:{remove:()=>void}|undefined; let disposed=false;
     const openUrl=(url?:string)=>{
-      const host=(url||'').replace(/^nebulla:\/\//,'').split(/[/?#]/)[0];
+      const path=(url||'').replace(/^nebulla:\/\//,'');
+      const host=path.split(/[/?#]/)[0];
       if(host==='capture') { setCaptureOpen(true); return; }
+      // nebulla://task/{id} — opened from a reminder notification (C10).
+      if(host==='task'){
+        const id=path.split('/')[1]?.split(/[?#]/)[0];
+        if(id&&useStore.getState().gtdTasks.some(x=>x.id===id)){
+          store.setActiveView('inbox');
+          store.openEditTask(id);
+          setSelectedGoalId(null);
+          setOverviewChild(false);
+        }
+        return;
+      }
       const destination:Partial<Record<string,AppView>>={today:'dashboard',calendar:'week',manager:'manager',goals:'goals'};
       const view=destination[host];
       if(view){ store.setActiveView(view); setSelectedGoalId(null); setOverviewChild(false); }

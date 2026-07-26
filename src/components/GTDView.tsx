@@ -24,6 +24,7 @@ import { createId } from '../domain/id';
 import { fmtDur } from '../utils/duration';
 import { formatClock } from '../utils/time';
 import { hasTodayFocus } from '../domain/taskFocus';
+import { REMINDER_OFFSETS } from '../domain/reminders';
 import { taskRule } from '../domain/taskTransitions';
 import { fromLegacyPattern } from '../domain/recurrenceRule';
 import { RecurrenceEditor, RecurrenceSummary } from './ui/RecurrenceEditor';
@@ -478,6 +479,14 @@ function EditTaskModal() {
   return <EditTaskForm key={task.id} task={task} />;
 }
 
+/** "15 min before" / "1 h before" / "2 d before" — the largest whole unit reads best. */
+function offsetLabel(minutes: number, tr: (k: string, v?: Record<string, string | number>) => string): string {
+  if (minutes === 0) return tr('rem.atTime');
+  if (minutes % (24 * 60) === 0) return tr('rem.day', { n: minutes / (24 * 60) });
+  if (minutes % 60 === 0) return tr('rem.hour', { n: minutes / 60 });
+  return tr('rem.min', { n: minutes });
+}
+
 function EditTaskForm({ task }: { task: GTDTask }) {
   const tr = useT();
   const { updateTask, processTask, closeEditTask, askConfirm, projects, lang, schedulePrefs } = useStore();
@@ -497,6 +506,8 @@ function EditTaskForm({ task }: { task: GTDTask }) {
   const [scheduledDate, setScheduledDate] = useState(task.scheduledDate || '');
   const [recurrenceRule, setRecurrenceRule] = useState<RecurrenceRule | null>(taskRule(task) ?? null);
   const [remindAt, setRemindAt] = useState(task.remindAt ? task.remindAt.slice(0, 16) : '');
+  const [dueTime, setDueTime] = useState(task.dueTime || '');
+  const [reminders, setReminders] = useState<number[]>(task.reminders || []);
   const [tagsStr, setTagsStr] = useState((task.tags || []).map(t => `#${t}`).join(' '));
   const [titleError, setTitleError] = useState(false);
   const selectedProject = projects.find(project => project.id === projectId);
@@ -506,9 +517,10 @@ function EditTaskForm({ task }: { task: GTDTask }) {
     context: task.context || '', duration: task.durationMinutes || 0, energy: task.energyLevel || 'any', status: task.status,
     subtasks: task.subtasks || [], projectId: task.projectId || '', scheduledDate: task.scheduledDate || '',
     recurrenceRule: taskRule(task) ?? null,
-    remindAt: task.remindAt ? task.remindAt.slice(0, 16) : '', tagsStr: (task.tags || []).map(t => `#${t}`).join(' '),
+    remindAt: task.remindAt ? task.remindAt.slice(0, 16) : '', dueTime: task.dueTime || '', reminders: task.reminders || [],
+    tagsStr: (task.tags || []).map(t => `#${t}`).join(' '),
   }));
-  const draftKey = JSON.stringify({ title, notes, dueDate, priority, context, duration, energy, status, subtasks, projectId, scheduledDate, recurrenceRule, remindAt, tagsStr });
+  const draftKey = JSON.stringify({ title, notes, dueDate, priority, context, duration, energy, status, subtasks, projectId, scheduledDate, recurrenceRule, remindAt, dueTime, reminders, tagsStr });
   const requestClose = () => {
     if (draftKey === initialDraft.current && !newSub) { closeEditTask(); return; }
     askConfirm({ title: tr('gtd.discardChangesTitle'), message: tr('gtd.discardChangesMsg'), confirmLabel: tr('gtd.discardChanges'), danger: true, onConfirm: closeEditTask });
@@ -532,6 +544,8 @@ function EditTaskForm({ task }: { task: GTDTask }) {
       recurring: undefined,
       recurFromCompletion: undefined,
       remindAt: remindAt || undefined,
+      dueTime: dueDate && dueTime ? dueTime : undefined,
+      reminders: dueDate && reminders.length ? reminders : undefined,
       tags: tagsStr.split(/[\s,]+/).map(s => s.replace(/^#/, '').trim()).filter(Boolean),
     });
     if (status !== task.status) processTask(task.id, status);
@@ -589,6 +603,12 @@ function EditTaskForm({ task }: { task: GTDTask }) {
                     className={`h-6 px-2 rounded-md text-[10px] font-bold transition-colors ${a ? 'bg-[var(--primary)]/15 text-[var(--primary)]' : 'bg-[var(--surface-2)] text-[var(--text-dim)] hover:text-[var(--text)]'}`}>{label}</button>;
                 })}
               </div>
+              {/* A14: an hour is optional — "due Friday" must stay expressible. */}
+              {dueDate && (
+                <input type="time" value={dueTime} onChange={e => setDueTime(e.target.value)}
+                  aria-label={tr('gtd.dueTime')}
+                  className="w-full h-8 mt-1.5 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[11px] text-[var(--text)] px-2 focus:outline-none" />
+              )}
             </div>
             <div>
               <label className="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-wider block mb-1.5">{tr('gtd.durationMin')}</label>
@@ -660,14 +680,33 @@ function EditTaskForm({ task }: { task: GTDTask }) {
             weekStartsOn={weekStartsOn}
           />
 
-          {/* Reminder */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
+          {/* Reminders — several relative offsets plus one absolute (C2/C3) */}
+          <div>
+            <label className="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-wider block mb-1.5">{tr('gtd.reminders')}</label>
+            {!dueDate
+              ? <div className="text-[11px] text-[var(--text-dim)]">{tr('rem.needsDate')}</div>
+              : <div className="flex gap-1.5 flex-wrap">
+                  {REMINDER_OFFSETS.map(offset => {
+                    const on = reminders.includes(offset);
+                    return (
+                      <button key={offset} type="button" role="checkbox" aria-checked={on}
+                        onClick={() => setReminders(list => on ? list.filter(x => x !== offset) : [...list, offset].sort((a, b) => a - b))}
+                        className={`h-7 px-2.5 rounded-lg text-[10px] font-bold border transition-colors ${on
+                          ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                          : 'bg-[var(--surface-2)] text-[var(--text-dim)] border-[var(--border)]'}`}>
+                        {offsetLabel(offset, tr)}
+                      </button>
+                    );
+                  })}
+                </div>}
+            <div className="mt-2">
               <label className="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-wider mb-1.5 flex items-center justify-between">
                 {tr('gtd.reminder')}
                 {remindAt && <button onClick={() => setRemindAt('')} className="text-[9px] text-[var(--text-dim)] hover:text-red-400 normal-case">{tr('gtd.reminderClear')}</button>}
               </label>
-              <input type="datetime-local" value={remindAt} onChange={e => setRemindAt(e.target.value)} className="w-full h-8 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[11px] text-[var(--text)] px-2 focus:outline-none" />
+              <input type="datetime-local" value={remindAt} onChange={e => setRemindAt(e.target.value)}
+                aria-label={tr('gtd.reminder')}
+                className="w-full h-8 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[11px] text-[var(--text)] px-2 focus:outline-none" />
             </div>
           </div>
 

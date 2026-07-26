@@ -180,6 +180,9 @@ function gtdTaskIsValid(value: unknown): boolean {
     && optionalFieldIsValid(value, 'completedAt', dateTimeIsValid)
     && optionalFieldIsValid(value, 'energyLevel', field => typeof field === 'string' && ENERGY_LEVELS.has(field))
     && optionalFieldIsValid(value, 'remindAt', dateTimeIsValid)
+    && optionalFieldIsValid(value, 'dueTime', timeIsValid)
+    && optionalFieldIsValid(value, 'reminders', field => Array.isArray(field)
+      && field.every(offset => Number.isFinite(offset) && (offset as number) >= 0))
     && optionalFieldIsValid(value, 'context', field => typeof field === 'string' && TASK_CONTEXTS.has(field))
     && optionalFieldIsValid(value, 'projectId', field => typeof field === 'string')
     && optionalFieldIsValid(value, 'project', field => typeof field === 'string')
@@ -214,7 +217,18 @@ function notifPrefsAreValid(value: unknown): boolean {
     && typeof value.tasks === 'boolean'
     && typeof value.quietEnabled === 'boolean'
     && timeIsValid(value.quietStart)
-    && timeIsValid(value.quietEnd);
+    && timeIsValid(value.quietEnd)
+    // Added later; a backup written before them is still valid and restores
+    // with the store's defaults for whatever it doesn't carry.
+    && optionalFieldIsValid(value, 'vibrate', field => typeof field === 'boolean')
+    && optionalFieldIsValid(value, 'snoozeMinutes', field => Number.isFinite(field) && (field as number) > 0)
+    && optionalFieldIsValid(value, 'defaultReminders', field => Array.isArray(field)
+      && field.every(offset => Number.isFinite(offset) && (offset as number) >= 0))
+    && optionalFieldIsValid(value, 'morningSummary', field => typeof field === 'boolean')
+    && optionalFieldIsValid(value, 'morningTime', timeIsValid)
+    && optionalFieldIsValid(value, 'eveningSummary', field => typeof field === 'boolean')
+    && optionalFieldIsValid(value, 'eveningTime', timeIsValid)
+    && optionalFieldIsValid(value, 'deadlineWarningDays', field => Number.isInteger(field) && (field as number) >= 0);
 }
 
 function reflectionsAreValid(value: unknown): boolean {

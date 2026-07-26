@@ -7,6 +7,23 @@ This project uses Semantic Versioning (`MAJOR.MINOR.PATCH`). A version is raised
 Audit follow-up (`docs/FEATURE-AUDIT-2026-07-26.md`): critical defects, then the
 recurrence rework.
 
+### Reminders
+
+Reminders could only be a single moment per task, with no summaries, no way to
+act from the shade, and everything in one undifferentiated channel.
+
+- A task can carry several reminders at once ("a day before" and "15 min before"),
+  set as offsets from its due time rather than absolute stamps.
+- Tasks gained an optional due **time**; "due Friday" without an hour still works.
+- New tasks can pre-fill a configured set of default reminders.
+- Optional morning plan and evening review summaries, at times you choose.
+- Reminders carry **Done** and **Snooze** buttons; snooze length is configurable.
+- Tapping a reminder opens that task (`nebulla://task/{id}`).
+- Separate Android channels for reminders, summaries and the focus timer, so one
+  can be silenced without losing the others; vibration is a setting.
+- Reminders group into a single stack instead of piling up individually.
+- Optional warning a chosen number of days before a deadline.
+
 ### Recurring tasks and events
 
 `RecurringPattern` was a flat six-value enum, so a repeat could not say more than

@@ -15,6 +15,7 @@ import { skipOccurrence } from './domain/recurrenceRule';
 import { CURRENT_STORE_VERSION, DEFAULT_LIFE_BLOCKS, migratePersistedState } from './services/persistence';
 import { restoreBackupState } from './services/backup';
 import { onStorageStatus, safeStorage, storageStatus, type StorageStatus } from './services/storage';
+import { invalidateChannels, invalidateReminderActions } from './utils/notificationState';
 
 export { nextDueDate } from './domain/taskTransitions';
 
@@ -275,6 +276,18 @@ export interface NotifPrefs {
   quietEnabled: boolean;
   quietStart: string; // 'HH:MM'
   quietEnd: string;   // 'HH:MM'
+  /** Vibration for the reminder and summary channels. */
+  vibrate: boolean;
+  /** How long the notification's Snooze button defers a reminder. */
+  snoozeMinutes: number;
+  /** Reminder offsets pre-filled on a newly created task, in minutes before due. */
+  defaultReminders: number[];
+  morningSummary: boolean;
+  morningTime: string;
+  eveningSummary: boolean;
+  eveningTime: string;
+  /** Warn this many days before a deadline; 0 disables it. */
+  deadlineWarningDays: number;
 }
 
 export interface ConfirmOpts {
@@ -502,8 +515,21 @@ export const useStore = create<S>()(persist((set) => ({
   deleteMetricDef: (id) => set((s) => ({ metricDefs: s.metricDefs.filter((m) => m.id !== id) })),
   habitRemindersEnabled: true,
   setNotifPref: (patch) => set(() => patch),
-  notifPrefs: { sessions: true, tasks: true, quietEnabled: false, quietStart: '22:00', quietEnd: '08:00' },
-  setNotifPrefs: (patch) => set((s) => ({ notifPrefs: { ...s.notifPrefs, ...patch } })),
+  notifPrefs: {
+    sessions: true, tasks: true, quietEnabled: false, quietStart: '22:00', quietEnd: '08:00',
+    vibrate: true, snoozeMinutes: 10, defaultReminders: [],
+    morningSummary: false, morningTime: '08:00',
+    eveningSummary: false, eveningTime: '21:00',
+    deadlineWarningDays: 0,
+  },
+  setNotifPrefs: (patch) => set((s) => {
+    // Android bakes sound/vibration into the channel at creation time, and the
+    // action button's label carries the snooze length — both have to be rebuilt
+    // when the preference behind them changes.
+    if (patch.vibrate !== undefined) invalidateChannels();
+    if (patch.snoozeMinutes !== undefined) invalidateReminderActions();
+    return { notifPrefs: { ...s.notifPrefs, ...patch } };
+  }),
   theme: 'light',
   setTheme: (t) => set({ theme: t }),
   userName: '',
@@ -693,6 +719,9 @@ export const useStore = create<S>()(persist((set) => ({
         durationMinutes: dur && dur > 0 ? dur : undefined,
         context: '@anywhere' as TaskContext,
         tags: [],
+        // C4: the configured defaults. They only take effect once the task gets
+        // a due date, since a relative reminder has nothing to anchor on before that.
+        ...(s.notifPrefs.defaultReminders?.length ? { reminders: [...s.notifPrefs.defaultReminders] } : {}),
       }, ...s.gtdTasks]
     }));
     return id;

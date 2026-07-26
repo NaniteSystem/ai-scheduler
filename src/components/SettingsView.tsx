@@ -4,6 +4,7 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { useStore } from '../store';
 import { useT } from '../i18n';
 import { checkExactAlarms, ensureNotifPermission, requestExactAlarms } from '../utils/notifications';
+import { REMINDER_OFFSETS, SNOOZE_MINUTES } from '../domain/reminders';
 import { tasksFromCsv, toGTDTasks } from '../utils/importCsv';
 import {
   buildBackupPreview,
@@ -30,6 +31,14 @@ function Toggle({ on, onClick, labelledBy, describedBy }: {
       <span aria-hidden="true" className={`block w-6 h-6 rounded-full bg-white shadow transition-transform ${on ? 'translate-x-5' : ''}`} />
     </button>
   );
+}
+
+/** "15 min before" / "1 h before" / "2 d before". */
+function reminderOffsetLabel(minutes: number, t: (k: string, v?: Record<string, string | number>) => string): string {
+  if (minutes === 0) return t('rem.atTime');
+  if (minutes % (24 * 60) === 0) return t('rem.day', { n: minutes / (24 * 60) });
+  if (minutes % 60 === 0) return t('rem.hour', { n: minutes / 60 });
+  return t('rem.min', { n: minutes });
 }
 
 interface PendingBackupImport {
@@ -264,6 +273,7 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
           { id: 'tasks', l: t('settings.notifTasks'), sub: t('settings.notifTasksSub'), on: notifPrefs.tasks, fn: () => setNotifPrefs({ tasks: !notifPrefs.tasks }) },
           { id: 'habits', l: t('settings.habitReminders'), sub: t('settings.habitRemindersSub'), on: habitRemindersEnabled, fn: () => setNotifPref({ habitRemindersEnabled: !habitRemindersEnabled }) },
           { id: 'quiet-hours', l: t('settings.quietHours'), sub: t('settings.quietHoursSub'), on: notifPrefs.quietEnabled, fn: () => setNotifPrefs({ quietEnabled: !notifPrefs.quietEnabled }) },
+          { id: 'vibrate', l: t('settings.vibrate'), sub: t('settings.vibrateSub'), on: notifPrefs.vibrate !== false, fn: () => setNotifPrefs({ vibrate: notifPrefs.vibrate === false }) },
         ]).map(row => {
           const labelId = `notification-${row.id}-label`;
           const descriptionId = `notification-${row.id}-description`;
@@ -287,6 +297,97 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
             ))}
           </div>
         )}
+
+        {/* C5/C6: daily summaries */}
+        <div className="pt-1 space-y-3">
+          <div className="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-widest">{t('settings.notifSummaries')}</div>
+          {([
+            { id: 'morning', on: notifPrefs.morningSummary, time: notifPrefs.morningTime,
+              l: t('settings.morningSummary'), sub: t('settings.morningSummarySub'),
+              toggle: () => setNotifPrefs({ morningSummary: !notifPrefs.morningSummary }),
+              setTime: (v: string) => setNotifPrefs({ morningTime: v }) },
+            { id: 'evening', on: notifPrefs.eveningSummary, time: notifPrefs.eveningTime,
+              l: t('settings.eveningSummary'), sub: t('settings.eveningSummarySub'),
+              toggle: () => setNotifPrefs({ eveningSummary: !notifPrefs.eveningSummary }),
+              setTime: (v: string) => setNotifPrefs({ eveningTime: v }) },
+          ]).map(row => {
+            const labelId = `summary-${row.id}-label`;
+            const descriptionId = `summary-${row.id}-description`;
+            return (
+              <div key={row.id}>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div id={labelId} className="text-[13px] text-[var(--text)] font-medium">{row.l}</div>
+                    <div id={descriptionId} className="text-[11px] text-[var(--text-dim)]">{row.sub}</div>
+                  </div>
+                  <Toggle on={row.on} onClick={row.toggle} labelledBy={labelId} describedBy={descriptionId} />
+                </div>
+                {row.on && (
+                  <input type="time" value={row.time} aria-label={row.l}
+                    onChange={e => e.target.value && row.setTime(e.target.value)}
+                    className="mt-2 h-10 w-full rounded-xl bg-[var(--surface)] border border-[var(--border)] px-3 text-[14px] text-[var(--text)] focus:outline-none" />
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* C8: snooze length */}
+        <div className="pt-1">
+          <div className="text-[13px] text-[var(--text)] font-medium">{t('settings.snooze')}</div>
+          <div className="text-[11px] text-[var(--text-dim)] mb-2">{t('settings.snoozeSub')}</div>
+          <div className="flex gap-2">
+            {SNOOZE_MINUTES.map(m => (
+              <button key={m} onClick={() => setNotifPrefs({ snoozeMinutes: m })}
+                aria-pressed={notifPrefs.snoozeMinutes === m}
+                className={`hity flex-1 h-10 rounded-xl text-[12px] font-bold border transition-all ${notifPrefs.snoozeMinutes === m
+                  ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                  : 'bg-[var(--surface)] text-[var(--text-dim)] border-[var(--border)]'}`}>
+                {m}m
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* C4: default reminders for new tasks */}
+        <div className="pt-1">
+          <div className="text-[13px] text-[var(--text)] font-medium mb-2">{t('settings.defaultReminders')}</div>
+          <div className="flex gap-1.5 flex-wrap">
+            {REMINDER_OFFSETS.map(offset => {
+              const on = notifPrefs.defaultReminders.includes(offset);
+              return (
+                <button key={offset} role="checkbox" aria-checked={on}
+                  onClick={() => setNotifPrefs({
+                    defaultReminders: on
+                      ? notifPrefs.defaultReminders.filter(x => x !== offset)
+                      : [...notifPrefs.defaultReminders, offset].sort((a, b) => a - b),
+                  })}
+                  className={`h-9 px-3 rounded-xl text-[11px] font-bold border transition-colors ${on
+                    ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                    : 'bg-[var(--surface)] text-[var(--text-dim)] border-[var(--border)]'}`}>
+                  {reminderOffsetLabel(offset, t)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* C26: deadline warning */}
+        <div className="pt-1">
+          <div className="text-[13px] text-[var(--text)] font-medium">{t('settings.deadlineWarning')}</div>
+          <div className="text-[11px] text-[var(--text-dim)] mb-2">{t('settings.deadlineWarningSub')}</div>
+          <div className="flex gap-2">
+            {[0, 1, 3, 7].map(days => (
+              <button key={days} onClick={() => setNotifPrefs({ deadlineWarningDays: days })}
+                aria-pressed={notifPrefs.deadlineWarningDays === days}
+                className={`hity flex-1 h-10 rounded-xl text-[11px] font-bold border transition-all ${notifPrefs.deadlineWarningDays === days
+                  ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                  : 'bg-[var(--surface)] text-[var(--text-dim)] border-[var(--border)]'}`}>
+                {days === 0 ? t('settings.deadlineOff') : t('settings.deadlineDays', { n: days })}
+              </button>
+            ))}
+          </div>
+        </div>
 
         {/* Exact alarms — only meaningful on Android, and only worth a warning
             when the permission is actually missing. */}
