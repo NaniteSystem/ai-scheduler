@@ -7,6 +7,18 @@ This project uses Semantic Versioning (`MAJOR.MINOR.PATCH`). A version is raised
 Audit follow-up (`docs/FEATURE-AUDIT-2026-07-26.md`): critical defects, then the
 recurrence rework.
 
+### Tags, search and filters
+
+- Search understands `#tag` and `/project` operators, debounces while typing,
+  keeps a history of recent queries, and highlights the matched text.
+- Tags became first-class: colours, global rename across every task at once, and
+  removal that strips the label without touching the tasks.
+- Tasks can be pinned to the top of their list, above whatever sort is in force.
+- Sort gained a by-name option and a direction toggle; the filter button shows how
+  many filters are currently narrowing the list.
+- The chosen list, filters and sort survive a restart.
+- Projects can carry an emoji, and one can be set as the default for new tasks.
+
 ### Reminders
 
 Reminders could only be a single moment per task, with no summaries, no way to

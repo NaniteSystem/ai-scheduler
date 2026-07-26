@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { addDays, parseISO, format, isWeekend, differenceInCalendarDays } from 'date-fns';
-import type { Goal, Session, GTDTask, GTDStatus, Priority, TaskContext, SchedulePrefs, LifeBlock, Habit, HabitGroup, HabitStatus, ReflectionEntry, MetricDef, FocusTimer, GeneratedPlan, PlanHorizon, PlanOptions, FixedCommitment, Milestone, AppView, Project } from './types';
+import type { Goal, Session, GTDTask, GTDStatus, Priority, TaskContext, SchedulePrefs, LifeBlock, Habit, HabitGroup, HabitStatus, ReflectionEntry, MetricDef, FocusTimer, GeneratedPlan, PlanHorizon, PlanOptions, FixedCommitment, Milestone, AppView, Project, TagMeta } from './types';
 import { getProvider, horizonRange } from './scheduler';
 import { hapticSuccess, hapticTick } from './utils/haptics';
 import { createId } from './domain/id';
@@ -12,6 +12,7 @@ import { removeHabitGroup } from './domain/habitGroups';
 import { migrateLegacyProjects } from './domain/projects';
 import { emptyTrash, purgeExpiredTrash, purgeTask } from './domain/trash';
 import { skipOccurrence } from './domain/recurrenceRule';
+import { removeTag as removeTagFromTasks, renameTag as renameTagOnTasks } from './domain/searchQuery';
 import { CURRENT_STORE_VERSION, DEFAULT_LIFE_BLOCKS, migratePersistedState } from './services/persistence';
 import { restoreBackupState } from './services/backup';
 import { onStorageStatus, safeStorage, storageStatus, type StorageStatus } from './services/storage';
@@ -373,7 +374,7 @@ interface S {
   restoreBackup: (data: any) => void;
   importTasks: (tasks: GTDTask[]) => void;
   addProject: (title: string, options?: { outcome?: string; targetDate?: string; deadline?: string }) => string;
-  updateProject: (id: string, patch: Partial<Pick<Project, 'title' | 'outcome' | 'definitionOfDone' | 'color' | 'status' | 'health' | 'targetDate' | 'deadline' | 'notes'>>) => void;
+  updateProject: (id: string, patch: Partial<Pick<Project, 'title' | 'outcome' | 'definitionOfDone' | 'color' | 'emoji' | 'status' | 'health' | 'targetDate' | 'deadline' | 'notes'>>) => void;
   setActiveView: (v: AppView) => void;
   setGTDFilter: (f: string) => void;
   setActiveContext: (c: string) => void;
@@ -426,6 +427,22 @@ interface S {
   undoDelete: () => void;
   clearUndo: () => void;
   toggleTodayFocus: (id: string) => void;
+  togglePinned: (id: string) => void;
+  // ── Tags (E10/E11/E12) ──
+  tagMeta: TagMeta[];
+  setTagColor: (name: string, color: string) => void;
+  renameTag: (from: string, to: string) => void;
+  removeTag: (name: string) => void;
+  // ── Search history (F4/F5) ──
+  searchHistory: string[];
+  rememberSearch: (query: string) => void;
+  clearSearchHistory: () => void;
+  /** Project pre-selected for newly created tasks (E7). */
+  defaultProjectId: string | null;
+  setDefaultProject: (id: string | null) => void;
+  /** List sort, remembered between launches (F24). */
+  listPrefs: { sortBy: 'priority' | 'due' | 'created' | 'name'; sortDir: 'asc' | 'desc' };
+  setListPrefs: (patch: Partial<S['listPrefs']>) => void;
   openEditTask: (id: string) => void;
   closeEditTask: () => void;
   openTimerLauncher: (o: { linkType: 'task' | 'session' | 'habit' | null; linkId: string | null; label: string }) => void;
@@ -576,6 +593,7 @@ export const useStore = create<S>()(persist((set) => ({
     latestPlanRequest++;
     set({
       goals: [], sessions: [], gtdTasks: [], projects: [], habits: [], habitGroups: [], reflections: {}, metricDefs: [],
+      tagMeta: [], searchHistory: [], defaultProjectId: null, listPrefs: { sortBy: 'priority', sortDir: 'asc' },
       generatedPlan: null, isPlanning: false,
       planningError: null, focusTimer: null, pendingUndo: null, weekOffset: 0,
     });
@@ -722,6 +740,10 @@ export const useStore = create<S>()(persist((set) => ({
         // C4: the configured defaults. They only take effect once the task gets
         // a due date, since a relative reminder has nothing to anchor on before that.
         ...(s.notifPrefs.defaultReminders?.length ? { reminders: [...s.notifPrefs.defaultReminders] } : {}),
+        // E7: only when the project still exists — a deleted default must not
+        // silently attach new tasks to a dangling id.
+        ...(s.defaultProjectId && s.projects.some(p => p.id === s.defaultProjectId)
+          ? { projectId: s.defaultProjectId } : {}),
       }, ...s.gtdTasks]
     }));
     return id;
@@ -809,6 +831,53 @@ export const useStore = create<S>()(persist((set) => ({
     };
   }),
   clearUndo: () => set({ pendingUndo: null }),
+  togglePinned: (id) => set((s) => ({
+    gtdTasks: s.gtdTasks.map((x) => x.id === id
+      ? { ...x, pinned: x.pinned ? undefined : true, updatedAt: new Date().toISOString() }
+      : x),
+  })),
+  tagMeta: [],
+  setTagColor: (name, color) => set((s) => {
+    const key = name.trim().toLowerCase();
+    if (!key) return {};
+    const existing = s.tagMeta.find(t => t.name === key);
+    return {
+      tagMeta: existing
+        ? s.tagMeta.map(t => t.name === key ? { ...t, color } : t)
+        : [...s.tagMeta, { name: key, color }],
+    };
+  }),
+  renameTag: (from, to) => set((s) => {
+    const gtdTasks = renameTagOnTasks(s.gtdTasks, from, to);
+    if (gtdTasks === s.gtdTasks) return {};
+    const oldKey = from.trim().toLowerCase();
+    const newKey = to.trim().toLowerCase();
+    // Carry the colour over, and collapse onto the destination's colour when the
+    // rename merges two tags that both had one.
+    const source = s.tagMeta.find(t => t.name === oldKey);
+    const rest = s.tagMeta.filter(t => t.name !== oldKey);
+    const tagMeta = rest.some(t => t.name === newKey) || !source
+      ? rest
+      : [...rest, { ...source, name: newKey }];
+    return { gtdTasks, tagMeta };
+  }),
+  removeTag: (name) => set((s) => {
+    const gtdTasks = removeTagFromTasks(s.gtdTasks, name);
+    const key = name.trim().toLowerCase();
+    return { gtdTasks, tagMeta: s.tagMeta.filter(t => t.name !== key) };
+  }),
+  searchHistory: [],
+  rememberSearch: (query) => set((s) => {
+    const value = query.trim();
+    // Only keep queries worth re-running; a single character is noise.
+    if (value.length < 2) return {};
+    return { searchHistory: [value, ...s.searchHistory.filter(x => x !== value)].slice(0, 8) };
+  }),
+  clearSearchHistory: () => set({ searchHistory: [] }),
+  defaultProjectId: null,
+  setDefaultProject: (id) => set({ defaultProjectId: id }),
+  listPrefs: { sortBy: 'priority', sortDir: 'asc' },
+  setListPrefs: (patch) => set((s) => ({ listPrefs: { ...s.listPrefs, ...patch } })),
   toggleTodayFocus: (id) => set((s) => {
     const today = todayFocusKey();
     return {
@@ -1049,6 +1118,13 @@ export const useStore = create<S>()(persist((set) => ({
     sessions: s.sessions,
     gtdTasks: s.gtdTasks,
     projects: s.projects,
+    tagMeta: s.tagMeta,
+    searchHistory: s.searchHistory,
+    defaultProjectId: s.defaultProjectId,
+    listPrefs: s.listPrefs,
+    gtdFilter: s.gtdFilter,
+    activeContext: s.activeContext,
+    activePriority: s.activePriority,
     habits: s.habits,
     habitGroups: s.habitGroups,
     reflections: s.reflections,

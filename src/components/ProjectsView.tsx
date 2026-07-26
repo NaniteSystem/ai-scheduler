@@ -39,6 +39,8 @@ export function ProjectsView({ onBack }: { onBack: () => void }) {
     gtdTasks,
     addProject,
     updateProject,
+    defaultProjectId,
+    setDefaultProject,
     captureTask,
     updateTask,
     openEditTask,
@@ -58,6 +60,7 @@ export function ProjectsView({ onBack }: { onBack: () => void }) {
   const [editTargetDate, setEditTargetDate] = useState('');
   const [editDeadline, setEditDeadline] = useState('');
   const [editColor, setEditColor] = useState(PROJECT_COLORS[0]);
+  const [editEmoji, setEditEmoji] = useState('');
   const [editError, setEditError] = useState('');
   const active = projects.filter(project => WORK_VISIBLE_STATUSES.has(project.status));
   const archived = projects.filter(project => project.status === 'archived' || project.status === 'completed' || project.status === 'canceled');
@@ -98,6 +101,7 @@ export function ProjectsView({ onBack }: { onBack: () => void }) {
     setEditTargetDate(project.targetDate || '');
     setEditDeadline(project.deadline || '');
     setEditColor(project.color);
+    setEditEmoji(project.emoji || '');
     setEditError('');
   };
 
@@ -129,6 +133,7 @@ export function ProjectsView({ onBack }: { onBack: () => void }) {
       targetDate: editTargetDate || undefined,
       deadline: editDeadline || undefined,
       color: editColor,
+      emoji: editEmoji.trim() || undefined,
     });
     closeEdit();
   };
@@ -203,8 +208,8 @@ export function ProjectsView({ onBack }: { onBack: () => void }) {
     return (
       <article key={project.id} className="tcard p-5 overflow-hidden" style={{ borderTop: `3px solid ${project.color}` }}>
         <div className="flex items-start gap-3">
-          <div className="w-11 h-11 rounded-2xl grid place-items-center shrink-0" style={{ background: `${project.color}18`, color: project.color }}>
-            <Folder className="w-5 h-5" />
+          <div className="w-11 h-11 rounded-2xl grid place-items-center shrink-0 text-[20px]" style={{ background: `${project.color}18`, color: project.color }}>
+            {project.emoji || <Folder className="w-5 h-5" />}
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -301,6 +306,14 @@ export function ProjectsView({ onBack }: { onBack: () => void }) {
                   </button>
                 ))}
               </div>
+            </div>
+            <div className="mt-3">
+              <label className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-dim)]" htmlFor={`project-emoji-${project.id}`}>
+                {t('projects.emoji')}
+              </label>
+              <input id={`project-emoji-${project.id}`} value={editEmoji} maxLength={4}
+                onChange={e => setEditEmoji(e.target.value)} placeholder="📁"
+                className="mt-1.5 w-20 h-9 rounded-lg bg-[var(--surface)] border border-[var(--border)] px-2 text-center text-[16px] focus:outline-none" />
             </div>
             {editError && <p className="mt-2 text-[10px] text-red-500" role="alert">{editError}</p>}
             <div className="mt-3 flex justify-end gap-2">
@@ -400,6 +413,25 @@ export function ProjectsView({ onBack }: { onBack: () => void }) {
         <h1 className="display text-[30px] md:text-[48px] text-[var(--text)]">{t('projects.title')}</h1>
         <p className="text-[14px] text-[var(--text-dim)] mt-1">{t('projects.subtitle')}</p>
       </header>
+
+      {/* E7: where quick-captured tasks land unless told otherwise. */}
+      {active.length > 0 && (
+        <div className="tcard p-4">
+          <label htmlFor="default-project" className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-dim)] block mb-2">
+            {t('projects.defaultProject')}
+          </label>
+          <select id="default-project" value={defaultProjectId ?? ''}
+            onChange={e => setDefaultProject(e.target.value || null)}
+            className="h-10 w-full rounded-xl bg-[var(--surface-2)] border border-[var(--border)] px-3 text-[13px] text-[var(--text)] focus:outline-none">
+            <option value="">{t('projects.noDefault')}</option>
+            {active.map(project => (
+              <option key={project.id} value={project.id}>
+                {project.emoji ? `${project.emoji} ` : ''}{project.title}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
 
       <form onSubmit={event => { event.preventDefault(); create(); }} className="tcard p-4 space-y-3">
         <div className="grid grid-cols-1 md:grid-cols-[1fr_1.4fr_auto] gap-2">

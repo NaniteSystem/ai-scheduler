@@ -16,7 +16,7 @@ import {
   X, Check, Clock, ChevronRight, ChevronDown, ChevronLeft, Edit2,
   Wifi, Phone, Home, ShoppingCart,
   Timer, Hourglass, Minus, Circle, CheckCircle2, Calendar, Play,
-  SlidersHorizontal, MoreHorizontal, ArrowUp, ArrowDown, ArrowLeft, ArrowRight,
+  SlidersHorizontal, MoreHorizontal, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Pin,
   Sun, Sparkles, Layers, Target, Repeat, Bell, AlertTriangle, CalendarClock
 } from 'lucide-react';
 import { addDays, format, isToday, isTomorrow, parseISO } from 'date-fns';
@@ -25,6 +25,7 @@ import { fmtDur } from '../utils/duration';
 import { formatClock } from '../utils/time';
 import { hasTodayFocus } from '../domain/taskFocus';
 import { REMINDER_OFFSETS } from '../domain/reminders';
+import { matchTask, parseSearchQuery } from '../domain/searchQuery';
 import { taskRule } from '../domain/taskTransitions';
 import { fromLegacyPattern } from '../domain/recurrenceRule';
 import { RecurrenceEditor, RecurrenceSummary } from './ui/RecurrenceEditor';
@@ -72,7 +73,8 @@ const dueTodayOrOverdue = (t: GTDTask) => !!t.dueDate && t.dueDate <= todayStr()
 function TaskCard({ task, compact = false, selecting = false, selected = false, onSelect }: { task: GTDTask; compact?: boolean; selecting?: boolean; selected?: boolean; onSelect?: () => void }) {
   const tr = useT();
   const locale = useDateLocale();
-  const { processTask, deleteTask, toggleTodayFocus, openEditTask, openTimerLauncher, setDoingTask, scheduleFromTask, lang, projects } = useStore();
+  const { processTask, deleteTask, toggleTodayFocus, openEditTask, openTimerLauncher, setDoingTask, scheduleFromTask, lang, projects, tagMeta } = useStore();
+  const tagColors = new Map(tagMeta.map(t => [t.name, t.color]));
   const [expanded, setExpanded] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   useBackClose(moreOpen, () => setMoreOpen(false));
@@ -268,6 +270,11 @@ function TaskCard({ task, compact = false, selecting = false, selected = false, 
               </span>
             )}
             {/* Recurring */}
+            {task.pinned && (
+              <span className="flex items-center gap-1 text-[10px] font-bold text-[var(--primary)] bg-[var(--primary)]/10 px-1.5 py-0.5 rounded-md">
+                <Pin className="w-3 h-3" />{tr('gtd.pinned')}
+              </span>
+            )}
             {cardRule && (
               <span className="flex items-center gap-1 text-[10px] text-[var(--primary)]" title={tr('gtd.repeat')}>
                 <Repeat className="w-3 h-3" /><RecurrenceSummary rule={cardRule} />
@@ -294,10 +301,18 @@ function TaskCard({ task, compact = false, selecting = false, selected = false, 
                 <Bell className="w-3 h-3" />{format(parseISO(task.remindAt), 'MMM d', { locale })}, {formatClock(parseISO(task.remindAt).getHours() * 60 + parseISO(task.remindAt).getMinutes(), lang)}
               </span>
             )}
-            {/* Tags */}
-            {(task.tags || []).map(tag => (
-              <span key={tag} className="px-1.5 py-0.5 rounded-md bg-[var(--surface-2)] text-[11px] text-[var(--text-dim)]">#{tag}</span>
-            ))}
+            {/* Tags — coloured when the tag has an entry in the registry (E12) */}
+            {(task.tags || []).map(tag => {
+              const color = tagColors.get(tag.toLowerCase());
+              return (
+                <span key={tag} className="px-1.5 py-0.5 rounded-md text-[11px]"
+                  style={color
+                    ? { background: `${color}22`, color }
+                    : { background: 'var(--surface-2)', color: 'var(--text-dim)' }}>
+                  #{tag}
+                </span>
+              );
+            })}
             {/* Subtasks */}
             {(task.subtasks?.length || 0) > 0 && (
               <button onClick={() => setExpanded(!expanded)} className="flex items-center gap-1 text-[10px] text-[var(--text-dim)] hover:text-[var(--text)]">
@@ -364,6 +379,7 @@ function TaskCard({ task, compact = false, selecting = false, selected = false, 
                   ))}
                 </div>
                 <button onClick={() => runMoreAction(() => openEditTask(task.id))} className="w-full h-9 px-3 rounded-lg text-left text-[12px] font-semibold text-[var(--text)] hover:bg-[var(--surface-2)] flex items-center gap-2"><Edit2 className="w-3.5 h-3.5" />{tr('gtd.editTask')}</button>
+                <button onClick={() => runMoreAction(() => useStore.getState().togglePinned(task.id))} className="w-full h-9 px-3 rounded-lg text-left text-[12px] font-semibold text-[var(--text)] hover:bg-[var(--surface-2)] flex items-center gap-2"><Pin className="w-3.5 h-3.5" />{tr(task.pinned ? 'gtd.unpin' : 'gtd.pin')}</button>
                 {task.status !== 'inbox' && <button onClick={() => runMoreAction(() => processTask(task.id, 'inbox'))} className="w-full h-9 px-3 rounded-lg text-left text-[12px] font-semibold text-[var(--text)] hover:bg-[var(--surface-2)] flex items-center gap-2"><Inbox className="w-3.5 h-3.5" />{tr('gtd.moveInbox')}</button>}
                 {task.status !== 'next-action' && <button onClick={() => runMoreAction(() => processTask(task.id, 'next-action', { dueDate: undefined, todayFocusDate: undefined, isTodayFocus: undefined }))} className="w-full h-9 px-3 rounded-lg text-left text-[12px] font-semibold text-[var(--text)] hover:bg-[var(--surface-2)] flex items-center gap-2"><Zap className="w-3.5 h-3.5" />{tr('gtd.moveNext')}</button>}
                 {task.status !== 'someday-maybe' && <button onClick={() => runMoreAction(() => processTask(task.id, 'someday-maybe'))} className="w-full h-9 px-3 rounded-lg text-left text-[12px] font-semibold text-[var(--text)] hover:bg-[var(--surface-2)] flex items-center gap-2"><Layers className="w-3.5 h-3.5" />{tr('gtd.moveOther')}</button>}
@@ -953,16 +969,28 @@ export function GTDView({ onBack }: { onBack?: () => void }) {
   };
   const {
     gtdTasks, projects, gtdFilter, setGTDFilter, activeContext, setActiveContext,
-    searchQuery, setSearchQuery, openWeeklyReview,
+    searchQuery, setSearchQuery, openWeeklyReview, listPrefs, setListPrefs,
     processTask, deleteTask, toggleTodayFocus, scheduleFromTask,
   } = useStore();
-  const [sortBy, setSortBy] = useState<'priority' | 'due' | 'created'>('priority');
+  const sortBy = listPrefs.sortBy;
+  const sortDir = listPrefs.sortDir;
+  const setSortBy = (value: typeof sortBy) => setListPrefs({ sortBy: value });
+  const setSortDir = (update: (current: typeof sortDir) => typeof sortDir) =>
+    setListPrefs({ sortDir: update(listPrefs.sortDir) });
   const [priorityFilter, setPriorityFilter] = useState<'all' | Priority>('all');
   const [tagFilter, setTagFilter] = useState<string>('all');
   const allTags = Array.from(new Set(gtdTasks.filter(t => t.status !== 'done' && t.status !== 'trash' && !t.isArchived).flatMap(t => t.tags || []))).sort();
   const [selecting, setSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // Only count what actually narrows the list, so the badge never claims a
+  // filter is on when the view is showing everything.
+  const activeFilterCount = [
+    activeContext !== 'all',
+    priorityFilter !== 'all',
+    tagFilter !== 'all',
+    !!searchQuery,
+  ].filter(Boolean).length;
   useBackClose(filtersOpen, () => setFiltersOpen(false));
   useBackClose(selecting, () => { setSelecting(false); setSelectedIds([]); });
   // A task manager starts with a recognisable list, not a gesture tutorial.
@@ -1021,7 +1049,7 @@ export function GTDView({ onBack }: { onBack?: () => void }) {
     .filter(t => gtdFilter === 'today' || activeContext === 'all' || t.context === activeContext)
     .filter(t => gtdFilter === 'today' || priorityFilter === 'all' || t.priority === priorityFilter)
     .filter(t => gtdFilter === 'today' || tagFilter === 'all' || (t.tags || []).includes(tagFilter))
-    .filter(t => !searchQuery || t.title.toLowerCase().includes(searchQuery.toLowerCase()) || (t.tags || []).some(tag => tag.includes(searchQuery.toLowerCase())))
+    .filter(t => !searchQuery || matchTask(t, parseSearchQuery(searchQuery), projects))
     .sort((a, b) => {
       if (gtdFilter === 'scheduled' || gtdFilter === 'upcoming') {
         // Upcoming view groups by date — always chronological (Things-style)
@@ -1029,12 +1057,18 @@ export function GTDView({ onBack }: { onBack?: () => void }) {
         if (ad !== bd) return ad.localeCompare(bd);
         return a.priority - b.priority;
       }
-      if (sortBy === 'priority') return a.priority - b.priority;
+      // E13: pinned tasks sit above everything, regardless of the sort in force.
+      if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
+      const dir = sortDir === 'desc' ? -1 : 1;
+      if (sortBy === 'priority') return (a.priority - b.priority) * dir;
+      if (sortBy === 'name') return a.title.localeCompare(b.title) * dir;
       if (sortBy === 'due') {
+        // Undated tasks stay at the bottom in both directions: they are not
+        // "the furthest away", they simply have no date to order by.
         if (!a.dueDate) return 1; if (!b.dueDate) return -1;
-        return a.dueDate.localeCompare(b.dueDate);
+        return a.dueDate.localeCompare(b.dueDate) * dir;
       }
-      return b.createdAt.localeCompare(a.createdAt);
+      return b.createdAt.localeCompare(a.createdAt) * dir;
     });
 
   // Date-group headers for the Scheduled (upcoming) list
@@ -1241,9 +1275,15 @@ export function GTDView({ onBack }: { onBack?: () => void }) {
 
             <button
               onClick={() => setFiltersOpen(v => !v)}
-              className={`h-10 px-3 rounded-xl border text-[12px] font-bold shrink-0 flex items-center gap-1.5 ${filtersOpen ? 'border-[var(--primary)] text-[var(--primary)] bg-[var(--primary)]/10' : 'border-[var(--border)] text-[var(--text-dim)] bg-[var(--surface)] hover:text-[var(--text)]'}`}
+              aria-label={activeFilterCount ? tr('gtd.filtersActive', { n: activeFilterCount }) : tr('gtd.filters')}
+              className={`relative h-10 px-3 rounded-xl border text-[12px] font-bold shrink-0 flex items-center gap-1.5 ${filtersOpen || activeFilterCount ? 'border-[var(--primary)] text-[var(--primary)] bg-[var(--primary)]/10' : 'border-[var(--border)] text-[var(--text-dim)] bg-[var(--surface)] hover:text-[var(--text)]'}`}
             >
               <SlidersHorizontal className="w-4 h-4" />{tr('gtd.filters')}
+              {activeFilterCount > 0 && (
+                <span className="ml-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--primary)] text-white text-[10px] font-extrabold grid place-items-center">
+                  {activeFilterCount}
+                </span>
+              )}
             </button>
             <button onClick={openWeeklyReview} className="h-10 w-10 rounded-xl bg-[var(--primary)] text-white grid place-items-center shadow-sm shrink-0" aria-label={tr('gtd.weeklyReview')}>
               <Sparkles className="w-4 h-4" />
@@ -1251,12 +1291,22 @@ export function GTDView({ onBack }: { onBack?: () => void }) {
           </div>}
           {viewMode === 'lists' && filtersOpen && (
           <div className="mt-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 space-y-3">
-            <SelectMenu value={sortBy} onChange={(v) => setSortBy(v as typeof sortBy)} ariaLabel={tr('gtd.sortPriority')}
-              options={[
-                { value: 'priority', label: tr('gtd.sortPriority') },
-                { value: 'due', label: tr('gtd.sortDue') },
-                { value: 'created', label: tr('gtd.sortCreated') },
-              ]} />
+            <div className="flex items-center gap-2">
+              <div className="flex-1">
+                <SelectMenu value={sortBy} onChange={(v) => setSortBy(v as typeof sortBy)} ariaLabel={tr('gtd.sortPriority')}
+                  options={[
+                    { value: 'priority', label: tr('gtd.sortPriority') },
+                    { value: 'due', label: tr('gtd.sortDue') },
+                    { value: 'created', label: tr('gtd.sortCreated') },
+                    { value: 'name', label: tr('gtd.sortName') },
+                  ]} />
+              </div>
+              <button onClick={() => setSortDir(d => d === 'asc' ? 'desc' : 'asc')}
+                aria-label={tr('gtd.sortDir')} title={tr(sortDir === 'asc' ? 'gtd.sortAsc' : 'gtd.sortDesc')}
+                className="hit w-10 h-10 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] grid place-items-center text-[var(--text-dim)] hover:text-[var(--text)] shrink-0">
+                {sortDir === 'asc' ? <ArrowUp className="w-4 h-4" /> : <ArrowDown className="w-4 h-4" />}
+              </button>
+            </div>
             <div className="flex items-center gap-2 overflow-x-auto -mx-1 px-1 pb-1">
               {allContexts.map(c => {
                 const conf = c !== 'all' ? CONTEXT_CONFIG[c] : null;

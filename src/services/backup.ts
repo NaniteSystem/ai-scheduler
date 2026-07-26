@@ -144,6 +144,7 @@ function projectIsValid(value: unknown): boolean {
     && typeof value.title === 'string' && value.title.trim().length > 0
     && typeof value.outcome === 'string'
     && typeof value.color === 'string'
+    && optionalFieldIsValid(value, 'emoji', field => typeof field === 'string')
     && typeof value.status === 'string' && PROJECT_STATUSES.has(value.status)
     && typeof value.health === 'string' && PROJECT_HEALTH.has(value.health)
     && dateTimeIsValid(value.createdAt)
@@ -197,6 +198,7 @@ function gtdTaskIsValid(value: unknown): boolean {
     && optionalFieldIsValid(value, 'completedPomodoros', field => Number.isInteger(field) && (field as number) >= 0)
     && optionalFieldIsValid(value, 'actualMinutes', field => isFiniteNumber(field) && field >= 0)
     && optionalFieldIsValid(value, 'trashedAt', dateTimeIsValid)
+    && optionalFieldIsValid(value, 'pinned', field => typeof field === 'boolean')
     && optionalFieldIsValid(value, 'todayFocusDate', dateIsValid)
     && optionalFieldIsValid(value, 'isTodayFocus', field => typeof field === 'boolean')
     && optionalFieldIsValid(value, 'isArchived', field => typeof field === 'boolean');

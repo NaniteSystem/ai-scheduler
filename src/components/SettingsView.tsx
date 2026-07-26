@@ -5,6 +5,7 @@ import { useStore } from '../store';
 import { useT } from '../i18n';
 import { checkExactAlarms, ensureNotifPermission, requestExactAlarms } from '../utils/notifications';
 import { REMINDER_OFFSETS, SNOOZE_MINUTES } from '../domain/reminders';
+import { collectTags } from '../domain/searchQuery';
 import { tasksFromCsv, toGTDTasks } from '../utils/importCsv';
 import {
   buildBackupPreview,
@@ -16,7 +17,7 @@ import {
 import { APP_VERSION } from '../version';
 import { BackupImportPreview } from './BackupImportPreview';
 import { backupImportErrorMessage } from './settingsBackupImportError';
-import { User, Info, Clock, Target, Sparkles, Calendar, Check, Languages, LayoutGrid, Download, Upload, Trash2, Bell, ChevronLeft } from 'lucide-react';
+import { User, Info, Clock, Target, Sparkles, Calendar, Check, Languages, LayoutGrid, Download, Upload, Trash2, Bell, ChevronLeft, Hash } from 'lucide-react';
 
 function Toggle({ on, onClick, labelledBy, describedBy }: {
   on: boolean;
@@ -52,7 +53,7 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
   const store = useStore();
   const { goals, sessions, gtdTasks, userName, schedulePrefs, lang, setLang, setUserName, updatePrefs,
     theme, setTheme, askConfirm, resetAll, resetIntroCourse,
-    notifPrefs, setNotifPrefs, habitRemindersEnabled, setNotifPref } = store;
+    notifPrefs, setNotifPrefs, habitRemindersEnabled, setNotifPref, tagMeta } = store;
   const [name, setName] = useState(userName);
   const [saved, setSaved] = useState(false);
   const [importMsg, setImportMsg] = useState('');
@@ -62,6 +63,8 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
   // null = question doesn't apply here (web, or an OS without the gate).
   const [exactAlarms, setExactAlarms] = useState<boolean | null>(null);
   const [notifTestMsg, setNotifTestMsg] = useState('');
+  const [renaming, setRenaming] = useState<{ name: string; value: string } | null>(null);
+  const tags = collectTags(gtdTasks);
 
   useEffect(() => { checkExactAlarms().then(setExactAlarms); }, []);
 
@@ -431,6 +434,68 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
             </button>
           ))}
         </div>
+      </div>
+
+      {/* Tags — rename and recolour apply everywhere at once (E10/E11/E12) */}
+      <div className="card p-5 md:p-6 anim-fade anim-delay-2">
+        <div className="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-widest mb-4 flex items-center gap-2"><Hash className="w-3.5 h-3.5" /> {t('tags.manage')}</div>
+        {tags.length === 0
+          ? <p className="text-[12px] text-[var(--text-dim)]">{t('tags.empty')}</p>
+          : <div className="space-y-2">
+              {tags.map(({ name, count }) => {
+                const key = name.toLowerCase();
+                const color = tagMeta.find(x => x.name === key)?.color || '';
+                return (
+                  <div key={name} className="flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-2.5">
+                    <input type="color" value={color || '#8b5cf6'} aria-label={`${t('tags.color')}: #${name}`}
+                      onChange={e => store.setTagColor(name, e.target.value)}
+                      className="w-8 h-8 rounded-lg border border-[var(--border)] bg-transparent shrink-0 cursor-pointer" />
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-[13px] font-medium text-[var(--text)] truncate"
+                        style={color ? { color } : undefined}>#{name}</span>
+                      <span className="block text-[11px] text-[var(--text-dim)]">{t('tags.usedIn', { n: count })}</span>
+                    </span>
+                    <button onClick={() => setRenaming({ name, value: name })}
+                      className="hit h-9 px-3 rounded-lg border border-[var(--border)] text-[11px] font-bold text-[var(--text-dim)] hover:text-[var(--text)] shrink-0">
+                      {t('tags.rename')}
+                    </button>
+                    <button aria-label={t('tags.removeTitle')}
+                      onClick={() => askConfirm({
+                        title: t('tags.removeTitle'), message: t('tags.removeMsg', { name }),
+                        confirmLabel: t('common.delete'), danger: true,
+                        onConfirm: () => store.removeTag(name),
+                      })}
+                      className="hit w-9 h-9 rounded-lg border border-red-500/30 text-red-400 grid place-items-center shrink-0">
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>}
+        {renaming && (
+          <div className="mt-3 rounded-xl border border-[var(--primary)]/30 bg-[var(--primary)]/5 p-3">
+            <label className="block text-[11px] font-bold text-[var(--text-dim)] uppercase tracking-widest mb-1.5">
+              {t('tags.renamePrompt', { name: renaming.name })}
+            </label>
+            <div className="flex gap-2">
+              <input value={renaming.value} autoFocus
+                onChange={e => setRenaming({ ...renaming, value: e.target.value })}
+                onKeyDown={e => {
+                  if (e.key === 'Enter') { store.renameTag(renaming.name, renaming.value); setRenaming(null); }
+                  if (e.key === 'Escape') setRenaming(null);
+                }}
+                className="flex-1 h-10 rounded-xl bg-[var(--surface)] border border-[var(--border)] px-3 text-[14px] text-[var(--text)] focus:outline-none" />
+              <button onClick={() => { store.renameTag(renaming.name, renaming.value); setRenaming(null); }}
+                disabled={!renaming.value.trim() || renaming.value.trim() === renaming.name}
+                className="h-10 px-4 rounded-xl bg-[var(--primary)] text-white text-[12px] font-bold disabled:opacity-40">
+                {t('common.save')}
+              </button>
+              <button onClick={() => setRenaming(null)} className="h-10 px-3 rounded-xl text-[12px] font-bold text-[var(--text-dim)]">
+                {t('common.cancel')}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* App guide */}

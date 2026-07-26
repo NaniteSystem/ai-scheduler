@@ -138,9 +138,19 @@ export type ProjectStatus = 'idea' | 'planned' | 'active' | 'waiting' | 'paused'
 export type ProjectHealth = 'on-track' | 'at-risk' | 'blocked' | 'unknown';
 export type ProjectReviewCadence = 'none' | 'weekly' | 'biweekly' | 'monthly';
 
+/** Colour and display name for a tag. Tags live on tasks as plain strings; this
+ *  is the optional registry that gives them an appearance (E12). */
+export interface TagMeta {
+  /** Lowercased tag name — the key tasks are matched against. */
+  name: string;
+  color: string;
+}
+
 export interface Project {
   id: string;
   title: string;
+  /** Optional emoji shown next to the project name (E3). */
+  emoji?: string;
   /** What should become true when this finite project is finished. */
   outcome: string;
   /** Optional completion criteria that separate "done" from merely archived. */
@@ -249,6 +259,8 @@ export interface GTDTask {
   actualMinutes?: number;
   /** When the task was moved to the trash; drives the 30-day retention purge. */
   trashedAt?: string;
+  /** Pinned to the top of its list, independently of priority or date. */
+  pinned?: boolean;
   /** Calendar date for the My Day selection. Replaces the old permanent flag. */
   todayFocusDate?: string;
   /** @deprecated use todayFocusDate; retained only while older backups migrate. */
