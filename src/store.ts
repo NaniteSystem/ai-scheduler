@@ -13,6 +13,14 @@ import { migrateLegacyProjects } from './domain/projects';
 import { emptyTrash, purgeExpiredTrash, purgeTask } from './domain/trash';
 import { skipOccurrence } from './domain/recurrenceRule';
 import { removeTag as removeTagFromTasks, renameTag as renameTagOnTasks } from './domain/searchQuery';
+import {
+  addBlocker as addBlockerLink,
+  allSubtasksDone,
+  moveSubtask,
+  pruneLinks,
+  removeBlocker as removeBlockerLink,
+  toggleRelated as toggleRelatedLink,
+} from './domain/taskLinks';
 import { CURRENT_STORE_VERSION, DEFAULT_LIFE_BLOCKS, migratePersistedState } from './services/persistence';
 import { restoreBackupState } from './services/backup';
 import { onStorageStatus, safeStorage, storageStatus, type StorageStatus } from './services/storage';
@@ -408,6 +416,9 @@ interface S {
   processTask: (id: string, status: GTDStatus, ctx?: Partial<GTDTask>) => void;
   updateTask: (id: string, patch: Partial<GTDTask>) => void;
   toggleSubtask: (taskId: string, subtaskId: string) => void;
+  reorderSubtask: (taskId: string, from: number, to: number) => void;
+  /** Turn a subtask into a standalone task, linked back to its parent (G5). */
+  promoteSubtask: (taskId: string, subtaskId: string) => void;
   deleteTask: (id: string) => void;
   /** Permanently remove one trashed task — no undo. */
   purgeTask: (id: string) => void;
@@ -428,6 +439,17 @@ interface S {
   clearUndo: () => void;
   toggleTodayFocus: (id: string) => void;
   togglePinned: (id: string) => void;
+  // ── Comments (G9/G10) ──
+  addComment: (taskId: string, text: string) => void;
+  updateComment: (taskId: string, commentId: string, text: string) => void;
+  deleteComment: (taskId: string, commentId: string) => void;
+  // ── Links between tasks (G17/G19) ──
+  addBlocker: (taskId: string, blockerId: string) => void;
+  removeBlocker: (taskId: string, blockerId: string) => void;
+  toggleRelated: (aId: string, bId: string) => void;
+  /** Tick the parent automatically once every subtask is done (G3). */
+  autoCompleteParent: boolean;
+  setAutoCompleteParent: (on: boolean) => void;
   // ── Tags (E10/E11/E12) ──
   tagMeta: TagMeta[];
   setTagColor: (name: string, color: string) => void;
@@ -593,7 +615,7 @@ export const useStore = create<S>()(persist((set) => ({
     latestPlanRequest++;
     set({
       goals: [], sessions: [], gtdTasks: [], projects: [], habits: [], habitGroups: [], reflections: {}, metricDefs: [],
-      tagMeta: [], searchHistory: [], defaultProjectId: null, listPrefs: { sortBy: 'priority', sortDir: 'asc' },
+      tagMeta: [], searchHistory: [], defaultProjectId: null, autoCompleteParent: false, listPrefs: { sortBy: 'priority', sortDir: 'asc' },
       generatedPlan: null, isPlanning: false,
       planningError: null, focusTimer: null, pendingUndo: null, weekOffset: 0,
     });
@@ -772,11 +794,52 @@ export const useStore = create<S>()(persist((set) => ({
       ? s.sessions.map(session => session.id === patch.sessionId ? { ...session, taskId: id } : session)
       : s.sessions,
   })),
-  toggleSubtask: (taskId, subtaskId) => set((s) => ({
-    gtdTasks: s.gtdTasks.map((t) => t.id === taskId
+  toggleSubtask: (taskId, subtaskId) => set((s) => {
+    const gtdTasks = s.gtdTasks.map((t) => t.id === taskId
       ? { ...t, subtasks: (t.subtasks||[]).map(st => st.id===subtaskId ? { ...st, done: !st.done } : st) }
-      : t)
+      : t);
+    const parent = gtdTasks.find(t => t.id === taskId);
+    // G3: finishing the last subtask finishes the parent, but only when asked —
+    // plenty of people use subtasks as a checklist and close the parent by hand.
+    if (s.autoCompleteParent && parent && parent.status !== 'done' && allSubtasksDone(parent)) {
+      return transitionTaskStatus({ ...s, gtdTasks }, taskId, 'done');
+    }
+    return { gtdTasks };
+  }),
+  reorderSubtask: (taskId, from, to) => set((s) => ({
+    gtdTasks: s.gtdTasks.map(task => task.id === taskId
+      ? { ...task, subtasks: moveSubtask(task.subtasks ?? [], from, to) }
+      : task),
   })),
+  promoteSubtask: (taskId, subtaskId) => set((s) => {
+    const parent = s.gtdTasks.find(t => t.id === taskId);
+    const subtask = parent?.subtasks?.find(st => st.id === subtaskId);
+    if (!parent || !subtask) return {};
+    const now = new Date().toISOString();
+    // G5: the new task inherits the parent's context so it doesn't land
+    // context-less in the inbox, and the parent keeps a link to it.
+    const promoted: GTDTask = {
+      id: createId('task'),
+      title: subtask.title,
+      status: subtask.done ? 'done' : 'next-action',
+      priority: parent.priority,
+      createdAt: now,
+      updatedAt: now,
+      ...(subtask.done ? { completedAt: now } : {}),
+      ...(parent.projectId ? { projectId: parent.projectId } : {}),
+      ...(parent.context ? { context: parent.context } : {}),
+      ...(parent.tags?.length ? { tags: [...parent.tags] } : {}),
+      relatedIds: [parent.id],
+    };
+    return {
+      gtdTasks: [promoted, ...s.gtdTasks.map(task => task.id !== taskId ? task : {
+        ...task,
+        subtasks: (task.subtasks ?? []).filter(st => st.id !== subtaskId),
+        relatedIds: [...(task.relatedIds ?? []), promoted.id],
+        updatedAt: now,
+      })],
+    };
+  }),
   deleteTask: (id) => set((s) => {
     const t = s.gtdTasks.find((x) => x.id === id);
     if (!t || t.status === 'trash') return {};
@@ -788,7 +851,9 @@ export const useStore = create<S>()(persist((set) => ({
     };
   }),
   purgeTask: (id) => set((s) => {
-    const { gtdTasks, sessions, purged } = purgeTask(s.gtdTasks, s.sessions, id);
+    const result = purgeTask(s.gtdTasks, s.sessions, id);
+    const { sessions, purged } = result;
+    const gtdTasks = pruneLinks(result.gtdTasks);
     // A purged task can no longer be restored, so any undo still pointing at it
     // would silently do nothing — drop the offer rather than leave it dangling.
     if (!purged) return {};
@@ -797,11 +862,11 @@ export const useStore = create<S>()(persist((set) => ({
   }),
   emptyTrash: () => set((s) => {
     const { gtdTasks, sessions, purged } = emptyTrash(s.gtdTasks, s.sessions);
-    return purged ? { gtdTasks, sessions, pendingUndo: null } : {};
+    return purged ? { gtdTasks: pruneLinks(gtdTasks), sessions, pendingUndo: null } : {};
   }),
   purgeExpiredTrash: () => set((s) => {
     const { gtdTasks, sessions, purged } = purgeExpiredTrash(s.gtdTasks, s.sessions);
-    return purged ? { gtdTasks, sessions } : {};
+    return purged ? { gtdTasks: pruneLinks(gtdTasks), sessions } : {};
   }),
   storageStatus: storageStatus(),
   setStorageStatus: (status) => set({ storageStatus: status }),
@@ -836,6 +901,51 @@ export const useStore = create<S>()(persist((set) => ({
       ? { ...x, pinned: x.pinned ? undefined : true, updatedAt: new Date().toISOString() }
       : x),
   })),
+  addComment: (taskId, text) => set((s) => {
+    const body = text.trim();
+    if (!body) return {};
+    const now = new Date().toISOString();
+    return {
+      gtdTasks: s.gtdTasks.map(task => task.id !== taskId ? task : {
+        ...task,
+        comments: [...(task.comments ?? []), { id: createId('comment'), text: body, createdAt: now }],
+        updatedAt: now,
+      }),
+    };
+  }),
+  updateComment: (taskId, commentId, text) => set((s) => {
+    const body = text.trim();
+    if (!body) return {};
+    const now = new Date().toISOString();
+    return {
+      gtdTasks: s.gtdTasks.map(task => task.id !== taskId ? task : {
+        ...task,
+        comments: (task.comments ?? []).map(c => c.id === commentId ? { ...c, text: body, updatedAt: now } : c),
+        updatedAt: now,
+      }),
+    };
+  }),
+  deleteComment: (taskId, commentId) => set((s) => ({
+    gtdTasks: s.gtdTasks.map(task => {
+      if (task.id !== taskId) return task;
+      const comments = (task.comments ?? []).filter(c => c.id !== commentId);
+      return { ...task, comments: comments.length ? comments : undefined, updatedAt: new Date().toISOString() };
+    }),
+  })),
+  addBlocker: (taskId, blockerId) => set((s) => {
+    const gtdTasks = addBlockerLink(s.gtdTasks, taskId, blockerId);
+    return gtdTasks === s.gtdTasks ? {} : { gtdTasks };
+  }),
+  removeBlocker: (taskId, blockerId) => set((s) => {
+    const gtdTasks = removeBlockerLink(s.gtdTasks, taskId, blockerId);
+    return gtdTasks === s.gtdTasks ? {} : { gtdTasks };
+  }),
+  toggleRelated: (aId, bId) => set((s) => {
+    const gtdTasks = toggleRelatedLink(s.gtdTasks, aId, bId);
+    return gtdTasks === s.gtdTasks ? {} : { gtdTasks };
+  }),
+  autoCompleteParent: false,
+  setAutoCompleteParent: (on) => set({ autoCompleteParent: on }),
   tagMeta: [],
   setTagColor: (name, color) => set((s) => {
     const key = name.trim().toLowerCase();
@@ -1119,6 +1229,7 @@ export const useStore = create<S>()(persist((set) => ({
     gtdTasks: s.gtdTasks,
     projects: s.projects,
     tagMeta: s.tagMeta,
+    autoCompleteParent: s.autoCompleteParent,
     searchHistory: s.searchHistory,
     defaultProjectId: s.defaultProjectId,
     listPrefs: s.listPrefs,

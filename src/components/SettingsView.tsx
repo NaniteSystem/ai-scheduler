@@ -436,6 +436,19 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
         </div>
       </div>
 
+      {/* Task behaviour */}
+      <div className="card p-5 md:p-6 anim-fade anim-delay-2">
+        <div className="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-widest mb-4 flex items-center gap-2"><Check className="w-3.5 h-3.5" /> {t('gtd.subtasks')}</div>
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div id="auto-parent-label" className="text-[13px] text-[var(--text)] font-medium">{t('settings.autoCompleteParent')}</div>
+            <div id="auto-parent-desc" className="text-[11px] text-[var(--text-dim)]">{t('settings.autoCompleteParentSub')}</div>
+          </div>
+          <Toggle on={store.autoCompleteParent} onClick={() => store.setAutoCompleteParent(!store.autoCompleteParent)}
+            labelledBy="auto-parent-label" describedBy="auto-parent-desc" />
+        </div>
+      </div>
+
       {/* Tags — rename and recolour apply everywhere at once (E10/E11/E12) */}
       <div className="card p-5 md:p-6 anim-fade anim-delay-2">
         <div className="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-widest mb-4 flex items-center gap-2"><Hash className="w-3.5 h-3.5" /> {t('tags.manage')}</div>

@@ -7,6 +7,21 @@ This project uses Semantic Versioning (`MAJOR.MINOR.PATCH`). A version is raised
 Audit follow-up (`docs/FEATURE-AUDIT-2026-07-26.md`): critical defects, then the
 recurrence rework.
 
+### Task detail: comments, dependencies, subtasks
+
+- Dated comments on a task, editable and deletable.
+- Dependencies: a task can be marked as blocked by others, with the reverse
+  ("blocks") shown too. Completing something with unfinished blockers warns first
+  rather than silently going through.
+- Loosely related tasks can be linked; the link is written on both sides.
+- Subtasks can be reordered, and any one of them promoted to a standalone task
+  that keeps a link back to its parent.
+- Optional setting: ticking the last subtask completes the task itself.
+- URLs in notes and comments are clickable.
+
+Dependency cycles are refused — "A waits for B, B waits for A" would leave both
+permanently unstartable with nothing on screen explaining why.
+
 ### Tags, search and filters
 
 - Search understands `#tag` and `/project` operators, debounces while typing,

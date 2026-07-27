@@ -16,7 +16,7 @@ import {
   X, Check, Clock, ChevronRight, ChevronDown, ChevronLeft, Edit2,
   Wifi, Phone, Home, ShoppingCart,
   Timer, Hourglass, Minus, Circle, CheckCircle2, Calendar, Play,
-  SlidersHorizontal, MoreHorizontal, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Pin,
+  SlidersHorizontal, MoreHorizontal, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Pin, ArrowUpRight, Link2, Ban, MessageSquare,
   Sun, Sparkles, Layers, Target, Repeat, Bell, AlertTriangle, CalendarClock
 } from 'lucide-react';
 import { addDays, format, isToday, isTomorrow, parseISO } from 'date-fns';
@@ -26,6 +26,7 @@ import { formatClock } from '../utils/time';
 import { hasTodayFocus } from '../domain/taskFocus';
 import { REMINDER_OFFSETS } from '../domain/reminders';
 import { matchTask, parseSearchQuery } from '../domain/searchQuery';
+import { blocking, moveSubtask, openBlockers, wouldCreateCycle } from '../domain/taskLinks';
 import { taskRule } from '../domain/taskTransitions';
 import { fromLegacyPattern } from '../domain/recurrenceRule';
 import { RecurrenceEditor, RecurrenceSummary } from './ui/RecurrenceEditor';
@@ -73,8 +74,9 @@ const dueTodayOrOverdue = (t: GTDTask) => !!t.dueDate && t.dueDate <= todayStr()
 function TaskCard({ task, compact = false, selecting = false, selected = false, onSelect }: { task: GTDTask; compact?: boolean; selecting?: boolean; selected?: boolean; onSelect?: () => void }) {
   const tr = useT();
   const locale = useDateLocale();
-  const { processTask, deleteTask, toggleTodayFocus, openEditTask, openTimerLauncher, setDoingTask, scheduleFromTask, lang, projects, tagMeta } = useStore();
+  const { processTask, deleteTask, toggleTodayFocus, openEditTask, openTimerLauncher, setDoingTask, scheduleFromTask, lang, projects, tagMeta, gtdTasks: allTasks } = useStore();
   const tagColors = new Map(tagMeta.map(t => [t.name, t.color]));
+  const cardBlockers = openBlockers(task, allTasks);
   const [expanded, setExpanded] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   useBackClose(moreOpen, () => setMoreOpen(false));
@@ -126,8 +128,7 @@ function TaskCard({ task, compact = false, selecting = false, selected = false, 
     setMoreOpen(false);
   };
 
-  const completeTask = () => {
-    if (task.status === 'done' || completing) return;
+  const runComplete = () => {
     setCompleting(true);
     hapticSuccess();
     if (completeTimer.current) window.clearTimeout(completeTimer.current);
@@ -135,6 +136,26 @@ function TaskCard({ task, compact = false, selecting = false, selected = false, 
       processTask(task.id, 'done');
       completeTimer.current = null;
     }, 380);
+  };
+
+  const completeTask = () => {
+    if (task.status === 'done' || completing) return;
+    // G18: finishing something that is still waiting on other work is usually a
+    // mistake, but not always — warn and let the person decide rather than block.
+    const blockers = openBlockers(task, useStore.getState().gtdTasks);
+    if (blockers.length) {
+      useStore.getState().askConfirm({
+        title: tr('gtd.blockedWarnTitle'),
+        message: tr('gtd.blockedWarnMsg', {
+          n: blockers.length,
+          titles: blockers.slice(0, 3).map(b => b.title).join(', '),
+        }),
+        confirmLabel: tr('gtd.blockedWarnConfirm'),
+        onConfirm: runComplete,
+      });
+      return;
+    }
+    runComplete();
   };
 
   const onTouchStart = (e: React.TouchEvent) => {
@@ -270,6 +291,11 @@ function TaskCard({ task, compact = false, selecting = false, selected = false, 
               </span>
             )}
             {/* Recurring */}
+            {cardBlockers.length > 0 && (
+              <span className="flex items-center gap-1 text-[10px] font-bold text-amber-500 bg-amber-500/10 px-1.5 py-0.5 rounded-md">
+                <Ban className="w-3 h-3" />{tr('gtd.blockedBadge')}
+              </span>
+            )}
             {task.pinned && (
               <span className="flex items-center gap-1 text-[10px] font-bold text-[var(--primary)] bg-[var(--primary)]/10 px-1.5 py-0.5 rounded-md">
                 <Pin className="w-3 h-3" />{tr('gtd.pinned')}
@@ -503,6 +529,173 @@ function offsetLabel(minutes: number, tr: (k: string, v?: Record<string, string 
   return tr('rem.min', { n: minutes });
 }
 
+/** Render text with bare URLs turned into real links (G15). */
+function LinkedText({ text, className }: { text: string; className?: string }) {
+  // Trailing punctuation is excluded so "see https://x.com." doesn't swallow the full stop.
+  const parts = text.split(/(https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]])/g);
+  return (
+    <span className={className}>
+      {parts.map((part, i) => /^https?:\/\//.test(part)
+        ? <a key={i} href={part} target="_blank" rel="noreferrer noopener"
+            className="text-[var(--primary)] underline underline-offset-2 break-all">{part}</a>
+        : <span key={i}>{part}</span>)}
+    </span>
+  );
+}
+
+/** Blockers and related tasks for one task (G17/G19). */
+function TaskLinksEditor({ task }: { task: GTDTask }) {
+  const tr = useT();
+  const { gtdTasks, addBlocker, removeBlocker, toggleRelated, openEditTask } = useStore();
+  const [picking, setPicking] = useState<'blocker' | 'related' | null>(null);
+
+  const blockers = (task.blockedBy ?? [])
+    .map(id => gtdTasks.find(t => t.id === id))
+    .filter((t): t is GTDTask => !!t);
+  const blocks = blocking(task.id, gtdTasks);
+  const related = (task.relatedIds ?? [])
+    .map(id => gtdTasks.find(t => t.id === id))
+    .filter((t): t is GTDTask => !!t);
+
+  // Candidates exclude this task, whatever is already linked, and anything that
+  // would close a dependency loop.
+  const candidates = gtdTasks.filter(t =>
+    t.id !== task.id && t.status !== 'trash' && !t.isArchived
+    && (picking === 'blocker'
+      ? !task.blockedBy?.includes(t.id) && !wouldCreateCycle(gtdTasks, task.id, t.id)
+      : !task.relatedIds?.includes(t.id)));
+
+  const chip = (item: GTDTask, onRemove: () => void, tone: string) => (
+    <span key={item.id} className={`inline-flex items-center gap-1 h-7 pl-2 pr-1 rounded-lg text-[11px] max-w-full ${tone}`}>
+      <button onClick={() => openEditTask(item.id)} className="truncate max-w-[160px]">{item.title}</button>
+      <button onClick={onRemove} aria-label={tr('common.delete')} className="shrink-0 opacity-70 hover:opacity-100"><X className="w-3 h-3" /></button>
+    </span>
+  );
+
+  const label = (text: string) => (
+    <label className="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-wider block mb-1.5">{text}</label>
+  );
+
+  return (
+    <div className="space-y-3">
+      <div>
+        {label(tr('gtd.blockedBy'))}
+        <div className="flex flex-wrap gap-1.5 mb-1.5">
+          {blockers.map(item => chip(item, () => removeBlocker(task.id, item.id),
+            item.status === 'done' ? 'bg-[var(--surface-2)] text-[var(--text-dim)] line-through' : 'bg-amber-500/12 text-amber-500'))}
+        </div>
+        <button onClick={() => setPicking(picking === 'blocker' ? null : 'blocker')}
+          className="h-7 px-2.5 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[11px] text-[var(--text-dim)] hover:text-[var(--text)] flex items-center gap-1.5">
+          <Ban className="w-3 h-3" />{tr('gtd.addBlocker')}
+        </button>
+      </div>
+
+      {blocks.length > 0 && (
+        <div>
+          {label(tr('gtd.blocking'))}
+          <div className="flex flex-wrap gap-1.5">
+            {blocks.map(item => (
+              <button key={item.id} onClick={() => openEditTask(item.id)}
+                className="h-7 px-2 rounded-lg bg-[var(--surface-2)] text-[11px] text-[var(--text-dim)] truncate max-w-[180px]">
+                {item.title}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div>
+        {label(tr('gtd.related'))}
+        <div className="flex flex-wrap gap-1.5 mb-1.5">
+          {related.map(item => chip(item, () => toggleRelated(task.id, item.id), 'bg-[var(--primary)]/12 text-[var(--primary)]'))}
+        </div>
+        <button onClick={() => setPicking(picking === 'related' ? null : 'related')}
+          className="h-7 px-2.5 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[11px] text-[var(--text-dim)] hover:text-[var(--text)] flex items-center gap-1.5">
+          <Link2 className="w-3 h-3" />{tr('gtd.addRelated')}
+        </button>
+      </div>
+
+      {picking && (
+        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-1.5 max-h-48 overflow-y-auto">
+          {candidates.length === 0
+            ? <div className="text-[11px] text-[var(--text-dim)] px-2 py-1.5">{tr('gtd.noCandidates')}</div>
+            : candidates.slice(0, 40).map(item => (
+                <button key={item.id}
+                  onClick={() => {
+                    if (picking === 'blocker') addBlocker(task.id, item.id);
+                    else toggleRelated(task.id, item.id);
+                    setPicking(null);
+                  }}
+                  className="w-full h-8 px-2 rounded-lg text-left text-[12px] text-[var(--text)] hover:bg-[var(--surface)] truncate">
+                  {item.title}
+                </button>
+              ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Dated comments on a task (G9/G10). */
+function TaskComments({ task }: { task: GTDTask }) {
+  const tr = useT();
+  const locale = useDateLocale();
+  const { addComment, updateComment, deleteComment } = useStore();
+  const [draft, setDraft] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editText, setEditText] = useState('');
+
+  const comments = task.comments ?? [];
+  const post = () => { if (draft.trim()) { addComment(task.id, draft); setDraft(''); } };
+
+  return (
+    <div>
+      <label className="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-wider mb-2 flex items-center gap-1.5">
+        <MessageSquare className="w-3 h-3" />{tr('gtd.comments')}{comments.length > 0 && ` (${comments.length})`}
+      </label>
+      <div className="space-y-2 mb-2">
+        {comments.map(comment => (
+          <div key={comment.id} className="rounded-lg bg-[var(--surface-2)] border border-[var(--border)] p-2.5">
+            {editingId === comment.id ? (
+              <div className="flex gap-1.5">
+                <input value={editText} autoFocus onChange={e => setEditText(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter') { updateComment(task.id, comment.id, editText); setEditingId(null); }
+                    if (e.key === 'Escape') setEditingId(null);
+                  }}
+                  className="flex-1 h-7 rounded-md bg-[var(--surface)] border border-[var(--border)] text-[11px] text-[var(--text)] px-2 focus:outline-none" />
+                <button onClick={() => { updateComment(task.id, comment.id, editText); setEditingId(null); }}
+                  className="h-7 px-2 rounded-md bg-[var(--primary)] text-white text-[10px] font-bold">{tr('common.save')}</button>
+              </div>
+            ) : (
+              <>
+                <LinkedText text={comment.text} className="block text-[12px] text-[var(--text)] leading-relaxed break-words" />
+                <div className="flex items-center gap-2 mt-1.5">
+                  <span className="text-[10px] text-[var(--text-dim)]">
+                    {format(parseISO(comment.createdAt), 'd MMM, HH:mm', { locale })}
+                    {comment.updatedAt && ` · ${tr('gtd.commentEdited')}`}
+                  </span>
+                  <button onClick={() => { setEditingId(comment.id); setEditText(comment.text); }}
+                    className="ml-auto text-[10px] font-bold text-[var(--text-dim)] hover:text-[var(--text)]">{tr('gtd.editTask')}</button>
+                  <button onClick={() => deleteComment(task.id, comment.id)} aria-label={tr('gtd.commentDelete')}
+                    className="text-[var(--text-dim)] hover:text-red-400"><Trash2 className="w-3 h-3" /></button>
+                </div>
+              </>
+            )}
+          </div>
+        ))}
+      </div>
+      <div className="flex gap-2">
+        <input value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => e.key === 'Enter' && post()}
+          placeholder={tr('gtd.addComment')} aria-label={tr('gtd.addComment')}
+          className="flex-1 h-8 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[11px] text-[var(--text)] px-2 focus:outline-none placeholder:text-[var(--text-dim)]" />
+        <button onClick={post} disabled={!draft.trim()} aria-label={tr('gtd.addComment')}
+          className="h-8 px-2.5 rounded-lg bg-[var(--border)] text-[var(--text-dim)] hover:text-[var(--text)] disabled:opacity-40"><Plus className="w-3.5 h-3.5" /></button>
+      </div>
+    </div>
+  );
+}
+
 function EditTaskForm({ task }: { task: GTDTask }) {
   const tr = useT();
   const { updateTask, processTask, closeEditTask, askConfirm, projects, lang, schedulePrefs } = useStore();
@@ -731,12 +924,26 @@ function EditTaskForm({ task }: { task: GTDTask }) {
             <label className="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-wider block mb-2">{tr('gtd.subtasks')}</label>
             <div className="space-y-1.5 mb-2">
               {subtasks.map((st, i) => (
-                <div key={st.id} className="flex items-center gap-2">
-                  <button onClick={() => setSubtasks(s => s.map((x,j) => j===i ? {...x,done:!x.done} : x))}>
+                <div key={st.id} className="flex items-center gap-1.5">
+                  <button onClick={() => setSubtasks(s => s.map((x,j) => j===i ? {...x,done:!x.done} : x))}
+                    role="checkbox" aria-checked={st.done} aria-label={st.title}>
                     {st.done ? <CheckCircle2 className="w-4 h-4 text-emerald-500" /> : <Circle className="w-4 h-4 text-[var(--border)]" />}
                   </button>
-                  <span className={`flex-1 text-[12px] ${st.done?'line-through text-[var(--text-dim)]':'text-[var(--text)]'}`}>{st.title}</span>
-                  <button onClick={() => setSubtasks(s => s.filter((_,j) => j!==i))}><X className="w-3 h-3 text-[var(--border)] hover:text-red-400" /></button>
+                  <span className={`flex-1 min-w-0 truncate text-[12px] ${st.done?'line-through text-[var(--text-dim)]':'text-[var(--text)]'}`}>{st.title}</span>
+                  <button onClick={() => setSubtasks(s => moveSubtask(s, i, i - 1))} disabled={i === 0}
+                    aria-label={tr('gtd.moveUp')} className="text-[var(--border)] hover:text-[var(--text)] disabled:opacity-30 shrink-0">
+                    <ArrowUp className="w-3 h-3" />
+                  </button>
+                  <button onClick={() => setSubtasks(s => moveSubtask(s, i, i + 1))} disabled={i === subtasks.length - 1}
+                    aria-label={tr('gtd.moveDown')} className="text-[var(--border)] hover:text-[var(--text)] disabled:opacity-30 shrink-0">
+                    <ArrowDown className="w-3 h-3" />
+                  </button>
+                  <button onClick={() => { save(); useStore.getState().promoteSubtask(task.id, st.id); }}
+                    aria-label={tr('gtd.promoteSubtask')} title={tr('gtd.promoteSubtask')}
+                    className="text-[var(--border)] hover:text-[var(--primary)] shrink-0">
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </button>
+                  <button onClick={() => setSubtasks(s => s.filter((_,j) => j!==i))} aria-label={tr('common.delete')} className="shrink-0"><X className="w-3 h-3 text-[var(--border)] hover:text-red-400" /></button>
                 </div>
               ))}
             </div>
@@ -750,7 +957,12 @@ function EditTaskForm({ task }: { task: GTDTask }) {
           <div>
             <label className="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-wider block mb-1.5">{tr('gtd.notes')}</label>
             <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={3} placeholder={tr('gtd.notesPlaceholder')} className="w-full rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[11px] text-[var(--text)] px-3 py-2 focus:outline-none resize-none placeholder:text-[var(--text-dim)]" />
+            {/* G15: URLs in the note are clickable rather than dead text. */}
+            {notes && <LinkedText text={notes} className="mt-1.5 block text-[11px] text-[var(--text-dim)] leading-relaxed break-words" />}
           </div>
+
+          <TaskLinksEditor task={task} />
+          <TaskComments task={task} />
         </div>
 
         <div className="mt-4 pt-4 border-t border-[var(--surface-2)] flex gap-2">

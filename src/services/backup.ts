@@ -199,6 +199,13 @@ function gtdTaskIsValid(value: unknown): boolean {
     && optionalFieldIsValid(value, 'actualMinutes', field => isFiniteNumber(field) && field >= 0)
     && optionalFieldIsValid(value, 'trashedAt', dateTimeIsValid)
     && optionalFieldIsValid(value, 'pinned', field => typeof field === 'boolean')
+    && optionalFieldIsValid(value, 'blockedBy', field => Array.isArray(field) && field.every(id => typeof id === 'string'))
+    && optionalFieldIsValid(value, 'relatedIds', field => Array.isArray(field) && field.every(id => typeof id === 'string'))
+    && optionalFieldIsValid(value, 'comments', field => Array.isArray(field) && field.every(comment => isRecord(comment)
+      && typeof comment.id === 'string'
+      && typeof comment.text === 'string'
+      && dateTimeIsValid(comment.createdAt)
+      && optionalFieldIsValid(comment, 'updatedAt', dateTimeIsValid)))
     && optionalFieldIsValid(value, 'todayFocusDate', dateIsValid)
     && optionalFieldIsValid(value, 'isTodayFocus', field => typeof field === 'boolean')
     && optionalFieldIsValid(value, 'isArchived', field => typeof field === 'boolean');

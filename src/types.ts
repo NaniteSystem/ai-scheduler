@@ -216,6 +216,15 @@ export interface RecurrenceRule {
   exceptions?: string[];
 }
 
+/** A dated note on a task (G9/G10). */
+export interface TaskComment {
+  id: string;
+  text: string;
+  createdAt: string;
+  /** Set when the text was edited after posting. */
+  updatedAt?: string;
+}
+
 export interface GTDTask {
   id: string;
   /** Legacy/shortcut back-reference. Session.taskId is the canonical link. */
@@ -259,6 +268,12 @@ export interface GTDTask {
   actualMinutes?: number;
   /** When the task was moved to the trash; drives the 30-day retention purge. */
   trashedAt?: string;
+  /** Dated notes attached to the task, newest last. */
+  comments?: TaskComment[];
+  /** Ids of tasks that must finish before this one can start (G17). */
+  blockedBy?: string[];
+  /** Ids of loosely related tasks. The link is written on both sides (G19). */
+  relatedIds?: string[];
   /** Pinned to the top of its list, independently of priority or date. */
   pinned?: boolean;
   /** Calendar date for the My Day selection. Replaces the old permanent flag. */
