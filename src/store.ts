@@ -5,13 +5,14 @@ import type { Goal, Session, GTDTask, GTDStatus, Priority, TaskContext, Schedule
 import { getProvider, horizonRange } from './scheduler';
 import { hapticSuccess, hapticTick } from './utils/haptics';
 import { createId } from './domain/id';
-import { isRecurring, removeSessions, transitionSession, transitionTaskStatus } from './domain/taskTransitions';
+import { duplicateTask as duplicateTaskRecord, isRecurring, removeSessions, transitionSession, transitionTaskStatus } from './domain/taskTransitions';
 import { extendRecurringSeries } from './domain/recurrence';
 import { todayFocusKey } from './domain/taskFocus';
 import { removeHabitGroup } from './domain/habitGroups';
 import { migrateLegacyProjects } from './domain/projects';
 import { emptyTrash, purgeExpiredTrash, purgeTask } from './domain/trash';
 import { skipOccurrence } from './domain/recurrenceRule';
+import { clampText, pruneDrafts, TITLE_MAX } from './domain/taskFields';
 import { removeTag as removeTagFromTasks, renameTag as renameTagOnTasks } from './domain/searchQuery';
 import {
   addBlocker as addBlockerLink,
@@ -415,6 +416,12 @@ interface S {
   captureTask: (title: string, dur?: number) => string;
   processTask: (id: string, status: GTDStatus, ctx?: Partial<GTDTask>) => void;
   updateTask: (id: string, patch: Partial<GTDTask>) => void;
+  /** Copy a task as fresh work, inserted right below the original (A24). */
+  duplicateTask: (id: string) => void;
+  /** Unsaved editor state, kept per task so closing the drawer never loses typing (A27). */
+  taskDrafts: Record<string, string>;
+  saveTaskDraft: (id: string, draft: string) => void;
+  clearTaskDraft: (id: string) => void;
   toggleSubtask: (taskId: string, subtaskId: string) => void;
   reorderSubtask: (taskId: string, from: number, to: number) => void;
   /** Turn a subtask into a standalone task, linked back to its parent (G5). */
@@ -752,7 +759,9 @@ export const useStore = create<S>()(persist((set) => ({
     set((s) => ({
       gtdTasks: [{
         id,
-        title,
+        // A29 is enforced here as well as in the inputs: capture also runs from
+        // AI parsing, the share sheet and CSV import, which have no maxLength.
+        title: clampText(title, TITLE_MAX),
         status: 'inbox' as GTDStatus,
         priority: 3 as Priority,
         createdAt: new Date().toISOString(),
@@ -794,6 +803,22 @@ export const useStore = create<S>()(persist((set) => ({
       ? s.sessions.map(session => session.id === patch.sessionId ? { ...session, taskId: id } : session)
       : s.sessions,
   })),
+  duplicateTask: (id) => set((s) => {
+    const original = s.gtdTasks.find(task => task.id === id);
+    if (!original) return {};
+    const index = s.gtdTasks.indexOf(original);
+    const copy = duplicateTaskRecord(original);
+    // Directly below the original, so the copy appears where the user is looking
+    // rather than at the top of a list they may have scrolled away from.
+    return { gtdTasks: [...s.gtdTasks.slice(0, index + 1), copy, ...s.gtdTasks.slice(index + 1)] };
+  }),
+  taskDrafts: {},
+  saveTaskDraft: (id, draft) => set((s) => ({ taskDrafts: { ...s.taskDrafts, [id]: draft } })),
+  clearTaskDraft: (id) => set((s) => {
+    if (!(id in s.taskDrafts)) return {};
+    const { [id]: _dropped, ...rest } = s.taskDrafts;
+    return { taskDrafts: rest };
+  }),
   toggleSubtask: (taskId, subtaskId) => set((s) => {
     const gtdTasks = s.gtdTasks.map((t) => t.id === taskId
       ? { ...t, subtasks: (t.subtasks||[]).map(st => st.id===subtaskId ? { ...st, done: !st.done } : st) }
@@ -858,15 +883,22 @@ export const useStore = create<S>()(persist((set) => ({
     // would silently do nothing — drop the offer rather than leave it dangling.
     if (!purged) return {};
     const items = (s.pendingUndo?.items ?? []).filter(item => item.id !== id);
-    return { gtdTasks, sessions, pendingUndo: items.length && s.pendingUndo ? { ...s.pendingUndo, items } : null };
+    return {
+      gtdTasks, sessions, taskDrafts: pruneDrafts(s.taskDrafts, gtdTasks),
+      pendingUndo: items.length && s.pendingUndo ? { ...s.pendingUndo, items } : null,
+    };
   }),
   emptyTrash: () => set((s) => {
     const { gtdTasks, sessions, purged } = emptyTrash(s.gtdTasks, s.sessions);
-    return purged ? { gtdTasks: pruneLinks(gtdTasks), sessions, pendingUndo: null } : {};
+    if (!purged) return {};
+    const pruned = pruneLinks(gtdTasks);
+    return { gtdTasks: pruned, sessions, taskDrafts: pruneDrafts(s.taskDrafts, pruned), pendingUndo: null };
   }),
   purgeExpiredTrash: () => set((s) => {
     const { gtdTasks, sessions, purged } = purgeExpiredTrash(s.gtdTasks, s.sessions);
-    return purged ? { gtdTasks: pruneLinks(gtdTasks), sessions } : {};
+    if (!purged) return {};
+    const pruned = pruneLinks(gtdTasks);
+    return { gtdTasks: pruned, sessions, taskDrafts: pruneDrafts(s.taskDrafts, pruned) };
   }),
   storageStatus: storageStatus(),
   setStorageStatus: (status) => set({ storageStatus: status }),
@@ -1227,6 +1259,7 @@ export const useStore = create<S>()(persist((set) => ({
     goals: s.goals,
     sessions: s.sessions,
     gtdTasks: s.gtdTasks,
+    taskDrafts: s.taskDrafts,
     projects: s.projects,
     tagMeta: s.tagMeta,
     autoCompleteParent: s.autoCompleteParent,

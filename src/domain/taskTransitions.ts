@@ -52,6 +52,47 @@ export function nextDueDate(
   return nextOccurrence(r, anchor, cursor);
 }
 
+/**
+ * A24 — copy a task as work still to be done.
+ *
+ * Planning fields (dates, project, tags, subtasks, repeat rule, blockers) carry
+ * over, because reusing them is the reason to duplicate at all. Everything that
+ * records what *happened* stays with the original: completion, logged time,
+ * pomodoros, comments and the trash stamp. Subtasks come back unticked and with
+ * fresh ids so ticking one list never moves the other, and `relatedIds` is
+ * dropped because that link is symmetric — copying one half would leave a
+ * dangling edge the other task knows nothing about.
+ */
+export function duplicateTask(
+  task: GTDTask,
+  idFactory: (prefix: string) => string = createId,
+  now: Date = new Date(),
+): GTDTask {
+  const timestamp = now.toISOString();
+  const copy: GTDTask = {
+    ...task,
+    id: idFactory('task'),
+    status: task.status === 'done' || task.status === 'trash' ? 'next-action' : task.status,
+    createdAt: timestamp,
+    updatedAt: timestamp,
+    subtasks: task.subtasks?.map(subtask => ({ ...subtask, id: idFactory('subtask'), done: false })),
+  };
+  delete copy.sessionId;
+  delete copy.scheduledDate;
+  delete copy.processedAt;
+  delete copy.completedAt;
+  delete copy.completedPomodoros;
+  delete copy.actualMinutes;
+  delete copy.trashedAt;
+  delete copy.comments;
+  delete copy.relatedIds;
+  delete copy.pinned;
+  delete copy.todayFocusDate;
+  delete copy.isTodayFocus;
+  delete copy.isArchived;
+  return copy;
+}
+
 export function linkedTaskId(session: Session, tasks: GTDTask[]): string | undefined {
   return session.taskId || tasks.find(task => task.sessionId === session.id)?.id;
 }

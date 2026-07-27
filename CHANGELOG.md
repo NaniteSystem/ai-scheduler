@@ -7,6 +7,23 @@ This project uses Semantic Versioning (`MAJOR.MINOR.PATCH`). A version is raised
 Audit follow-up (`docs/FEATURE-AUDIT-2026-07-26.md`): critical defects, then the
 recurrence rework.
 
+### Task fields and editing
+
+- A start date hides a task from Today and Next Actions until the day it starts.
+  It never hides a task that is already due, and a "show deferred" switch in the
+  filters brings the waiting ones back into view.
+- A deadline separate from the due date, flagged on the card once it is within
+  three days or already missed.
+- Duplicating a task copies its planning (dates, project, tags, subtasks, repeat
+  rule) and leaves the history — completion, logged time, comments — behind.
+- Multi-select is reachable at last: a Select button in the task toolbar. The
+  action bar it opens gained bulk project filing and bulk priority.
+- The task editor autosaves a draft, so closing the drawer or losing the app no
+  longer discards what was typed. The draft is restored on reopening, with a
+  banner and a way to discard it.
+- Saving is disabled while the title is empty, and the title and notes now have
+  length limits with a counter that appears as the limit approaches.
+
 ### Export and import
 
 - Calendar export to `.ics` (RFC 5545), covering sessions and dated tasks. A

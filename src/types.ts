@@ -242,6 +242,11 @@ export interface GTDTask {
   /** Time of day the task is due, 'HH:MM'. Separate from `dueDate` so a task can
    *  be "due Friday" without pretending to know an hour. */
   dueTime?: string;
+  /** Hide the task from the action lists until this date (A15). */
+  startDate?: string;
+  /** Hard deadline, distinct from `dueDate`: the due date is when the work is
+   *  planned, the deadline is when it stops being worth doing (A16). */
+  deadline?: string;
   scheduledDate?: string;
   completedAt?: string;
   energyLevel?: EnergyLevel;

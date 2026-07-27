@@ -14,6 +14,7 @@ export function SelectMenu<T extends string>({
   ariaLabel,
   ariaDescribedBy,
   size = 'md',
+  disabled = false,
 }: {
   value: T;
   options: SelectOption<T>[];
@@ -21,6 +22,7 @@ export function SelectMenu<T extends string>({
   ariaLabel?: string;
   ariaDescribedBy?: string;
   size?: 'sm' | 'md';
+  disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   useBackClose(open, () => setOpen(false));
@@ -51,8 +53,9 @@ export function SelectMenu<T extends string>({
         aria-describedby={ariaDescribedBy}
         aria-haspopup="listbox"
         aria-expanded={open}
+        disabled={disabled}
         onClick={() => setOpen((v) => !v)}
-        className={`w-full rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text)] focus:outline-none focus:border-[var(--primary)] flex items-center justify-between gap-2 ${size === 'sm' ? 'h-7 px-2 text-[11px]' : 'h-8 px-3 text-[12px]'}`}
+        className={`w-full rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text)] focus:outline-none focus:border-[var(--primary)] disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-between gap-2 ${size === 'sm' ? 'h-7 px-2 text-[11px]' : 'h-8 px-3 text-[12px]'}`}
       >
         <span className="truncate">{selected?.label}</span>
         <ChevronDown className={`w-3.5 h-3.5 text-[var(--text-dim)] shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />

@@ -182,6 +182,8 @@ function gtdTaskIsValid(value: unknown): boolean {
     && optionalFieldIsValid(value, 'energyLevel', field => typeof field === 'string' && ENERGY_LEVELS.has(field))
     && optionalFieldIsValid(value, 'remindAt', dateTimeIsValid)
     && optionalFieldIsValid(value, 'dueTime', timeIsValid)
+    && optionalFieldIsValid(value, 'startDate', dateIsValid)
+    && optionalFieldIsValid(value, 'deadline', dateIsValid)
     && optionalFieldIsValid(value, 'reminders', field => Array.isArray(field)
       && field.every(offset => Number.isFinite(offset) && (offset as number) >= 0))
     && optionalFieldIsValid(value, 'context', field => typeof field === 'string' && TASK_CONTEXTS.has(field))

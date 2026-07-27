@@ -17,7 +17,7 @@ import {
   Wifi, Phone, Home, ShoppingCart,
   Timer, Hourglass, Minus, Circle, CheckCircle2, Calendar, Play,
   SlidersHorizontal, MoreHorizontal, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Pin, ArrowUpRight, Link2, Ban, MessageSquare,
-  Sun, Sparkles, Layers, Target, Repeat, Bell, AlertTriangle, CalendarClock
+  Sun, Sparkles, Layers, Target, Repeat, Bell, AlertTriangle, CalendarClock, Copy, Hourglass as HourglassIcon
 } from 'lucide-react';
 import { addDays, format, isToday, isTomorrow, parseISO } from 'date-fns';
 import { createId } from '../domain/id';
@@ -28,6 +28,7 @@ import { REMINDER_OFFSETS } from '../domain/reminders';
 import { matchTask, parseSearchQuery } from '../domain/searchQuery';
 import { blocking, moveSubtask, openBlockers, wouldCreateCycle } from '../domain/taskLinks';
 import { taskRule } from '../domain/taskTransitions';
+import { clampText, deadlineState, isDeferred, NOTES_MAX, textLength, TITLE_MAX } from '../domain/taskFields';
 import { fromLegacyPattern } from '../domain/recurrenceRule';
 import { RecurrenceEditor, RecurrenceSummary } from './ui/RecurrenceEditor';
 
@@ -90,6 +91,9 @@ function TaskCard({ task, compact = false, selecting = false, selected = false, 
   const isTomorrowDue = task.dueDate && isTomorrow(parseISO(task.dueDate));
   const isFocusedToday = hasTodayFocus(task);
   const cardRule = taskRule(task);
+  const cardToday = format(new Date(), 'yyyy-MM-dd');
+  const cardDeadline = deadlineState(task, cardToday);
+  const cardDeferred = isDeferred(task, cardToday);
   const nextRepeat = cardRule ? nextDueDate(task.dueDate || task.scheduledDate || task.createdAt.slice(0, 10), cardRule) : null;
   const projectTitle = projects.find(project => project.id === task.projectId)?.title || task.project;
 
@@ -278,6 +282,22 @@ function TaskCard({ task, compact = false, selecting = false, selected = false, 
                 {isTodayDue ? tr('common.today') : isTomorrowDue ? tr('common.tomorrow') : format(parseISO(task.dueDate), 'MMM d', { locale })}
               </span>
             )}
+            {/* A16: the hard deadline, loud only once it is close or missed —
+                a date three months out is information, not an alarm. */}
+            {cardDeadline !== 'none' && cardDeadline !== 'later' && (
+              <span className={`flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded-md ${
+                cardDeadline === 'overdue' ? 'text-red-400 bg-red-500/10' : cardDeadline === 'today' ? 'text-red-400 bg-red-500/10' : 'text-amber-500 bg-amber-500/10'
+              }`}>
+                <AlertTriangle className="w-3 h-3" />
+                {tr(cardDeadline === 'overdue' ? 'gtd.deadlinePassed' : 'gtd.deadlineBy', { d: format(parseISO(task.deadline!), 'MMM d', { locale }) })}
+              </span>
+            )}
+            {/* A15: says why the task is quiet, instead of it just being absent. */}
+            {cardDeferred && (
+              <span className="flex items-center gap-1 text-[10px] text-[var(--text-dim)] bg-[var(--surface-2)] px-1.5 py-0.5 rounded-md">
+                <HourglassIcon className="w-3 h-3" />{tr('gtd.startsOn', { d: format(parseISO(task.startDate!), 'MMM d', { locale }) })}
+              </span>
+            )}
             {/* Context */}
             {ctx && (
               <span className="flex items-center gap-1 text-[10px]" style={{ color: ctx.color }}>
@@ -405,6 +425,7 @@ function TaskCard({ task, compact = false, selecting = false, selected = false, 
                   ))}
                 </div>
                 <button onClick={() => runMoreAction(() => openEditTask(task.id))} className="w-full h-9 px-3 rounded-lg text-left text-[12px] font-semibold text-[var(--text)] hover:bg-[var(--surface-2)] flex items-center gap-2"><Edit2 className="w-3.5 h-3.5" />{tr('gtd.editTask')}</button>
+                <button onClick={() => runMoreAction(() => useStore.getState().duplicateTask(task.id))} className="w-full h-9 px-3 rounded-lg text-left text-[12px] font-semibold text-[var(--text)] hover:bg-[var(--surface-2)] flex items-center gap-2"><Copy className="w-3.5 h-3.5" />{tr('gtd.duplicate')}</button>
                 <button onClick={() => runMoreAction(() => useStore.getState().togglePinned(task.id))} className="w-full h-9 px-3 rounded-lg text-left text-[12px] font-semibold text-[var(--text)] hover:bg-[var(--surface-2)] flex items-center gap-2"><Pin className="w-3.5 h-3.5" />{tr(task.pinned ? 'gtd.unpin' : 'gtd.pin')}</button>
                 {task.status !== 'inbox' && <button onClick={() => runMoreAction(() => processTask(task.id, 'inbox'))} className="w-full h-9 px-3 rounded-lg text-left text-[12px] font-semibold text-[var(--text)] hover:bg-[var(--surface-2)] flex items-center gap-2"><Inbox className="w-3.5 h-3.5" />{tr('gtd.moveInbox')}</button>}
                 {task.status !== 'next-action' && <button onClick={() => runMoreAction(() => processTask(task.id, 'next-action', { dueDate: undefined, todayFocusDate: undefined, isTodayFocus: undefined }))} className="w-full h-9 px-3 rounded-lg text-left text-[12px] font-semibold text-[var(--text)] hover:bg-[var(--surface-2)] flex items-center gap-2"><Zap className="w-3.5 h-3.5" />{tr('gtd.moveNext')}</button>}
@@ -696,51 +717,101 @@ function TaskComments({ task }: { task: GTDTask }) {
   );
 }
 
-function EditTaskForm({ task }: { task: GTDTask }) {
-  const tr = useT();
-  const { updateTask, processTask, closeEditTask, askConfirm, projects, lang, schedulePrefs } = useStore();
-  const weekStartsOn = schedulePrefs.weekStartsOn ?? 1;
-
-  const [title, setTitle] = useState(task.title);
-  const [notes, setNotes] = useState(task.notes || '');
-  const [dueDate, setDueDate] = useState(task.dueDate || '');
-  const [priority, setPriority] = useState<Priority>(task.priority);
-  const [context, setContext] = useState<TaskContext | ''>(task.context || '');
-  const [duration, setDuration] = useState(task.durationMinutes || 0);
-  const [energy, setEnergy] = useState<string>(task.energyLevel || 'any');
-  const [status, setStatus] = useState<GTDStatus>(task.status);
-  const [newSub, setNewSub] = useState('');
-  const [subtasks, setSubtasks] = useState(task.subtasks || []);
-  const [projectId, setProjectId] = useState(task.projectId || '');
-  const [scheduledDate, setScheduledDate] = useState(task.scheduledDate || '');
-  const [recurrenceRule, setRecurrenceRule] = useState<RecurrenceRule | null>(taskRule(task) ?? null);
-  const [remindAt, setRemindAt] = useState(task.remindAt ? task.remindAt.slice(0, 16) : '');
-  const [dueTime, setDueTime] = useState(task.dueTime || '');
-  const [reminders, setReminders] = useState<number[]>(task.reminders || []);
-  const [tagsStr, setTagsStr] = useState((task.tags || []).map(t => `#${t}`).join(' '));
-  const [titleError, setTitleError] = useState(false);
-  const selectedProject = projects.find(project => project.id === projectId);
-  const projectHelpId = `task-project-help-${task.id}`;
-  const initialDraft = useRef(JSON.stringify({
-    title: task.title, notes: task.notes || '', dueDate: task.dueDate || '', priority: task.priority,
-    context: task.context || '', duration: task.durationMinutes || 0, energy: task.energyLevel || 'any', status: task.status,
+/** The editable shape of a task — also what an autosaved draft stores (A27). */
+function taskFormValues(task: GTDTask) {
+  return {
+    title: task.title, notes: task.notes || '', dueDate: task.dueDate || '',
+    startDate: task.startDate || '', deadline: task.deadline || '', priority: task.priority,
+    context: (task.context || '') as TaskContext | '', duration: task.durationMinutes || 0,
+    energy: task.energyLevel as string || 'any', status: task.status,
     subtasks: task.subtasks || [], projectId: task.projectId || '', scheduledDate: task.scheduledDate || '',
     recurrenceRule: taskRule(task) ?? null,
-    remindAt: task.remindAt ? task.remindAt.slice(0, 16) : '', dueTime: task.dueTime || '', reminders: task.reminders || [],
-    tagsStr: (task.tags || []).map(t => `#${t}`).join(' '),
-  }));
-  const draftKey = JSON.stringify({ title, notes, dueDate, priority, context, duration, energy, status, subtasks, projectId, scheduledDate, recurrenceRule, remindAt, dueTime, reminders, tagsStr });
-  const requestClose = () => {
-    if (draftKey === initialDraft.current && !newSub) { closeEditTask(); return; }
-    askConfirm({ title: tr('gtd.discardChangesTitle'), message: tr('gtd.discardChangesMsg'), confirmLabel: tr('gtd.discardChanges'), danger: true, onConfirm: closeEditTask });
+    remindAt: task.remindAt ? task.remindAt.slice(0, 16) : '', dueTime: task.dueTime || '',
+    reminders: task.reminders || [], tagsStr: (task.tags || []).map(t => `#${t}`).join(' '),
+  };
+}
+type TaskFormValues = ReturnType<typeof taskFormValues>;
+
+function EditTaskForm({ task }: { task: GTDTask }) {
+  const tr = useT();
+  const { updateTask, processTask, closeEditTask, projects, lang, schedulePrefs, taskDrafts, saveTaskDraft, clearTaskDraft } = useStore();
+  const weekStartsOn = schedulePrefs.weekStartsOn ?? 1;
+
+  const saved = taskFormValues(task);
+  const savedKey = JSON.stringify(saved);
+  // A27: a draft from a previous visit wins over the stored task, so text typed
+  // before the app was closed is still there. A draft that no longer differs
+  // from the task (someone else edited it in the meantime) is ignored.
+  const restored = useRef((() => {
+    const raw = taskDrafts[task.id];
+    if (!raw || raw === savedKey) return null;
+    try {
+      const parsed = JSON.parse(raw) as TaskFormValues;
+      return parsed && typeof parsed.title === 'string' ? parsed : null;
+    } catch { return null; }
+  })());
+  const start = restored.current ?? saved;
+
+  const [title, setTitle] = useState(start.title);
+  const [notes, setNotes] = useState(start.notes);
+  const [dueDate, setDueDate] = useState(start.dueDate);
+  const [startDate, setStartDate] = useState(start.startDate);
+  const [deadline, setDeadline] = useState(start.deadline);
+  const [priority, setPriority] = useState<Priority>(start.priority);
+  const [context, setContext] = useState<TaskContext | ''>(start.context);
+  const [duration, setDuration] = useState(start.duration);
+  const [energy, setEnergy] = useState<string>(start.energy);
+  const [status, setStatus] = useState<GTDStatus>(start.status);
+  const [newSub, setNewSub] = useState('');
+  const [subtasks, setSubtasks] = useState(start.subtasks);
+  const [projectId, setProjectId] = useState(start.projectId);
+  const [scheduledDate, setScheduledDate] = useState(start.scheduledDate);
+  const [recurrenceRule, setRecurrenceRule] = useState<RecurrenceRule | null>(start.recurrenceRule);
+  const [remindAt, setRemindAt] = useState(start.remindAt);
+  const [dueTime, setDueTime] = useState(start.dueTime);
+  const [reminders, setReminders] = useState<number[]>(start.reminders);
+  const [tagsStr, setTagsStr] = useState(start.tagsStr);
+  const [draftNotice, setDraftNotice] = useState(!!restored.current);
+  const selectedProject = projects.find(project => project.id === projectId);
+  const projectHelpId = `task-project-help-${task.id}`;
+  const titleLength = textLength(title);
+  const titleEmpty = !title.trim();
+  const initialDraft = useRef(savedKey);
+  const draftKey = JSON.stringify({ title, notes, dueDate, startDate, deadline, priority, context, duration, energy, status, subtasks, projectId, scheduledDate, recurrenceRule, remindAt, dueTime, reminders, tagsStr });
+  const dirty = draftKey !== initialDraft.current;
+
+  // Autosave. The confirm dialog below still governs a deliberate discard; this
+  // covers everything that never asks — a killed app, a back gesture, a reload.
+  useEffect(() => {
+    if (dirty) saveTaskDraft(task.id, draftKey);
+    else clearTaskDraft(task.id);
+  }, [draftKey, dirty, task.id, saveTaskDraft, clearTaskDraft]);
+
+  const discardDraft = () => {
+    const values = taskFormValues(task);
+    setTitle(values.title); setNotes(values.notes); setDueDate(values.dueDate);
+    setStartDate(values.startDate); setDeadline(values.deadline); setPriority(values.priority);
+    setContext(values.context); setDuration(values.duration); setEnergy(values.energy);
+    setStatus(values.status); setSubtasks(values.subtasks); setProjectId(values.projectId);
+    setScheduledDate(values.scheduledDate); setRecurrenceRule(values.recurrenceRule);
+    setRemindAt(values.remindAt); setDueTime(values.dueTime); setReminders(values.reminders);
+    setTagsStr(values.tagsStr);
+    setDraftNotice(false);
+    clearTaskDraft(task.id);
   };
 
+  // Closing keeps the draft, so there is nothing to warn about on the way out.
+  // Abandoning the edit is the explicit "discard" button in the draft banner.
+  const requestClose = () => closeEditTask();
+
   const save = () => {
-    if (!title.trim()) { setTitleError(true); return; }
+    if (titleEmpty) return;
     updateTask(task.id, {
-      title: title.trim(),
-      notes,
+      title: clampText(title.trim(), TITLE_MAX),
+      notes: clampText(notes, NOTES_MAX),
       dueDate: dueDate || undefined,
+      startDate: startDate || undefined,
+      deadline: deadline || undefined,
       priority,
       context: context as TaskContext || undefined,
       durationMinutes: duration || undefined,
@@ -758,6 +829,7 @@ function EditTaskForm({ task }: { task: GTDTask }) {
       tags: tagsStr.split(/[\s,]+/).map(s => s.replace(/^#/, '').trim()).filter(Boolean),
     });
     if (status !== task.status) processTask(task.id, status);
+    clearTaskDraft(task.id);
     closeEditTask();
   };
 
@@ -771,8 +843,25 @@ function EditTaskForm({ task }: { task: GTDTask }) {
     <Drawer open={true} onClose={requestClose} width="lg" title={tr('gtd.editTask')} subtitle={task.title} noPadding>
 
         <div className="p-5 space-y-4">
-          <input value={title} onChange={e => { setTitle(e.target.value); if (titleError) setTitleError(false); }} aria-invalid={titleError} className={`w-full bg-transparent text-[var(--text)] text-[16px] font-semibold focus:outline-none border-b pb-2 ${titleError ? 'border-red-400' : 'border-[var(--border)]'}`} placeholder={tr('gtd.taskTitle')} />
-          {titleError && <p className="text-[11px] text-red-400 mt-1">{tr('gtd.titleRequired')}</p>}
+          {/* A27: says where the typing went, and offers the way back out. */}
+          {(draftNotice || dirty) && (
+            <div role="status" className="flex items-center justify-between gap-2 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] px-3 py-2">
+              <span className="text-[11px] text-[var(--text-dim)]">{draftNotice ? tr('gtd.draftRestored') : tr('gtd.draftSaved')}</span>
+              <button onClick={discardDraft} className="text-[11px] font-bold text-[var(--text-dim)] hover:text-red-400 shrink-0">{tr('gtd.discardChanges')}</button>
+            </div>
+          )}
+          <input value={title} onChange={e => setTitle(clampText(e.target.value, TITLE_MAX))} maxLength={TITLE_MAX}
+            aria-invalid={titleEmpty} aria-describedby={`task-title-help-${task.id}`}
+            className={`w-full bg-transparent text-[var(--text)] text-[16px] font-semibold focus:outline-none border-b pb-2 ${titleEmpty ? 'border-red-400' : 'border-[var(--border)]'}`}
+            placeholder={tr('gtd.taskTitle')} />
+          <div id={`task-title-help-${task.id}`} className="flex items-center justify-between gap-2 -mt-3">
+            {/* A28: the reason Save is disabled has to be visible, not guessed at. */}
+            <span className="text-[11px] text-red-400">{titleEmpty ? tr('gtd.titleRequired') : ''}</span>
+            {/* A29: the counter appears only once the limit is in sight. */}
+            {titleLength >= TITLE_MAX - 40 && (
+              <span className={`text-[10px] mono shrink-0 ${titleLength >= TITLE_MAX ? 'text-red-400' : 'text-[var(--text-dim)]'}`}>{titleLength}/{TITLE_MAX}</span>
+            )}
+          </div>
 
           {/* Row 1: Priority + Status */}
           <div className="grid grid-cols-2 gap-3">
@@ -858,6 +947,23 @@ function EditTaskForm({ task }: { task: GTDTask }) {
             <div>
               <label className="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-wider block mb-1.5">{tr('gtd.scheduledDate')}</label>
               <input type="date" value={scheduledDate} onChange={e => setScheduledDate(e.target.value)} className="w-full h-8 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[11px] text-[var(--text)] px-2 focus:outline-none" />
+            </div>
+          </div>
+
+          {/* A15 start date + A16 hard deadline — both optional, both distinct
+              from the due date the task is planned for. */}
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label htmlFor={`task-start-${task.id}`} className="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-wider block mb-1.5">{tr('gtd.startDate')}</label>
+              <input id={`task-start-${task.id}`} type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-full h-8 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[11px] text-[var(--text)] px-2 focus:outline-none" />
+              <p className="mt-1.5 text-[10px] leading-relaxed text-[var(--text-dim)]">{tr('gtd.startDateHint')}</p>
+            </div>
+            <div>
+              <label htmlFor={`task-deadline-${task.id}`} className="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-wider block mb-1.5">{tr('gtd.deadline')}</label>
+              <input id={`task-deadline-${task.id}`} type="date" value={deadline} onChange={e => setDeadline(e.target.value)} className="w-full h-8 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[11px] text-[var(--text)] px-2 focus:outline-none" />
+              <p className="mt-1.5 text-[10px] leading-relaxed text-[var(--text-dim)]">
+                {deadline && dueDate && deadline < dueDate ? tr('gtd.deadlineBeforeDue') : tr('gtd.deadlineHint')}
+              </p>
             </div>
           </div>
 
@@ -956,7 +1062,10 @@ function EditTaskForm({ task }: { task: GTDTask }) {
           {/* Notes */}
           <div>
             <label className="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-wider block mb-1.5">{tr('gtd.notes')}</label>
-            <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={3} placeholder={tr('gtd.notesPlaceholder')} className="w-full rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[11px] text-[var(--text)] px-3 py-2 focus:outline-none resize-none placeholder:text-[var(--text-dim)]" />
+            <textarea value={notes} onChange={e => setNotes(clampText(e.target.value, NOTES_MAX))} maxLength={NOTES_MAX} rows={3} placeholder={tr('gtd.notesPlaceholder')} className="w-full rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[11px] text-[var(--text)] px-3 py-2 focus:outline-none resize-none placeholder:text-[var(--text-dim)]" />
+            {textLength(notes) >= NOTES_MAX - 200 && (
+              <div className={`text-[10px] mono text-right mt-1 ${textLength(notes) >= NOTES_MAX ? 'text-red-400' : 'text-[var(--text-dim)]'}`}>{textLength(notes)}/{NOTES_MAX}</div>
+            )}
             {/* G15: URLs in the note are clickable rather than dead text. */}
             {notes && <LinkedText text={notes} className="mt-1.5 block text-[11px] text-[var(--text-dim)] leading-relaxed break-words" />}
           </div>
@@ -967,7 +1076,7 @@ function EditTaskForm({ task }: { task: GTDTask }) {
 
         <div className="mt-4 pt-4 border-t border-[var(--surface-2)] flex gap-2">
           <button onClick={requestClose} className="flex-1 h-10 rounded-xl border border-[var(--border)] text-[12px] text-[var(--text-dim)] hover:bg-[var(--surface-2)]">{tr('common.cancel')}</button>
-          <button onClick={save} className="flex-1 h-10 rounded-xl bg-[var(--primary)] text-white text-[12px] font-bold">{tr('gtd.saveChanges')}</button>
+          <button onClick={save} disabled={titleEmpty} className="flex-1 h-10 rounded-xl bg-[var(--primary)] text-white text-[12px] font-bold disabled:opacity-40 disabled:cursor-not-allowed">{tr('gtd.saveChanges')}</button>
         </div>
     </Drawer>
   );
@@ -1182,7 +1291,7 @@ export function GTDView({ onBack }: { onBack?: () => void }) {
   const {
     gtdTasks, projects, gtdFilter, setGTDFilter, activeContext, setActiveContext,
     searchQuery, setSearchQuery, openWeeklyReview, listPrefs, setListPrefs,
-    processTask, deleteTask, toggleTodayFocus, scheduleFromTask,
+    processTask, deleteTask, toggleTodayFocus, scheduleFromTask, updateTask,
   } = useStore();
   const sortBy = listPrefs.sortBy;
   const sortDir = listPrefs.sortDir;
@@ -1195,6 +1304,7 @@ export function GTDView({ onBack }: { onBack?: () => void }) {
   const [selecting, setSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [showDeferred, setShowDeferred] = useState(false);
   // Only count what actually narrows the list, so the badge never claims a
   // filter is on when the view is showing everything.
   const activeFilterCount = [
@@ -1230,6 +1340,10 @@ export function GTDView({ onBack }: { onBack?: () => void }) {
   const otherStatuses: GTDStatus[] = ['someday-maybe'];
   const todayDate = format(new Date(), 'yyyy-MM-dd');
   const upcomingEnd = format(addDays(new Date(), 7), 'yyyy-MM-dd');
+  // A15: a task that becomes actionable inside the window belongs in the
+  // look-ahead list even without a due date — its start date is its date.
+  const upcomingKey = (t: GTDTask) => t.scheduledDate || t.dueDate || t.startDate;
+  const deferredCount = gtdTasks.filter(t => t.status !== 'done' && t.status !== 'trash' && !t.isArchived && isDeferred(t, todayDate)).length;
   const triageFxColors: Record<TriageDestination, string> = {
     today: '#f59e0b',
     other: '#64748b',
@@ -1240,9 +1354,13 @@ export function GTDView({ onBack }: { onBack?: () => void }) {
 
   // Count helper for the bucket tabs
   const bucketCount = (id: string) => {
-    const activeTasks = gtdTasks.filter(t => t.status !== 'done' && t.status !== 'trash' && !t.isArchived);
+    const activeTasks = gtdTasks
+      .filter(t => t.status !== 'done' && t.status !== 'trash' && !t.isArchived)
+      // A15: a task waiting for its start date is not work you can pick up now,
+      // so it must not inflate the badge on Today or Next either.
+      .filter(t => !isDeferred(t, todayDate));
     if (id === 'today') return activeTasks.filter(t => t.status !== 'scheduled' && (hasTodayFocus(t, todayDate) || dueTodayOrOverdue(t))).length;
-    if (id === 'upcoming') return activeTasks.filter(t => { const date = t.scheduledDate || t.dueDate; return !!date && date >= todayDate && date <= upcomingEnd; }).length;
+    if (id === 'upcoming') return activeTasks.filter(t => { const date = upcomingKey(t); return !!date && date >= todayDate && date <= upcomingEnd; }).length;
     if (id === 'other') return activeTasks.filter(t => otherStatuses.includes(t.status)).length;
     if (id === 'next-action') return activeTasks.filter(t => t.status === 'next-action' && !hasTodayFocus(t, todayDate) && !dueTodayOrOverdue(t)).length;
     return activeTasks.filter(t => t.status === id).length;
@@ -1253,11 +1371,15 @@ export function GTDView({ onBack }: { onBack?: () => void }) {
     .filter(t => (t.status !== 'trash' && t.status !== 'done') || gtdFilter === 'done' || gtdFilter === 'trash')
     .filter(t => {
       if (gtdFilter === 'today') return t.status !== 'scheduled' && (hasTodayFocus(t, todayDate) || dueTodayOrOverdue(t));
-      if (gtdFilter === 'upcoming') { const date = t.scheduledDate || t.dueDate; return !!date && date >= todayDate && date <= upcomingEnd; }
+      if (gtdFilter === 'upcoming') { const date = upcomingKey(t); return !!date && date >= todayDate && date <= upcomingEnd; }
       if (gtdFilter === 'other') return otherStatuses.includes(t.status);
       if (gtdFilter === 'next-action') return t.status === 'next-action' && !hasTodayFocus(t, todayDate) && !dueTodayOrOverdue(t);
       return t.status === gtdFilter;
     })
+    // A15: deferred tasks stay out of the action lists until their start date.
+    // They stay visible in Upcoming (which is for looking ahead), in search, and
+    // behind the "show deferred" switch — hidden is not the same as lost.
+    .filter(t => gtdFilter === 'upcoming' || showDeferred || !!searchQuery || !isDeferred(t, todayDate))
     .filter(t => gtdFilter === 'today' || activeContext === 'all' || t.context === activeContext)
     .filter(t => gtdFilter === 'today' || priorityFilter === 'all' || t.priority === priorityFilter)
     .filter(t => gtdFilter === 'today' || tagFilter === 'all' || (t.tags || []).includes(tagFilter))
@@ -1284,7 +1406,7 @@ export function GTDView({ onBack }: { onBack?: () => void }) {
     });
 
   // Date-group headers for the Scheduled (upcoming) list
-  const taskDateKey = (t: GTDTask) => t.scheduledDate || t.dueDate || '';
+  const taskDateKey = (t: GTDTask) => upcomingKey(t) || '';
   const dateGroupLabel = (key: string): string => {
     if (!key) return tr('gtd.noDate');
     const d = parseISO(key);
@@ -1321,6 +1443,16 @@ export function GTDView({ onBack }: { onBack?: () => void }) {
     });
     clearSelection();
     setSelecting(false);
+  };
+  // A26. Both keep the selection alive: filing a batch and then re-prioritising
+  // the same batch is one thought, not two trips through the checkboxes.
+  const bulkSetProject = (value: string) => {
+    if (!value) return;
+    selectedTaskIds.forEach(id => updateTask(id, { projectId: value === 'none' ? undefined : value, project: undefined }));
+  };
+  const bulkSetPriority = (value: string) => {
+    if (!value) return;
+    selectedTaskIds.forEach(id => updateTask(id, { priority: Number(value) as Priority }));
   };
   const goToBucket = (nextIndex: number) => {
     const next = SORTED_TABS[nextIndex];
@@ -1497,6 +1629,16 @@ export function GTDView({ onBack }: { onBack?: () => void }) {
                 </span>
               )}
             </button>
+
+            {/* A25/A26: multi-select had state and a whole action bar, but nothing
+                ever turned it on — this is the switch that reaches it. */}
+            <button
+              onClick={() => { setSelecting(v => !v); clearSelection(); }}
+              aria-pressed={selecting}
+              className={`h-10 px-3 rounded-xl border text-[12px] font-bold shrink-0 flex items-center gap-1.5 ${selecting ? 'border-[var(--primary)] text-[var(--primary)] bg-[var(--primary)]/10' : 'border-[var(--border)] text-[var(--text-dim)] bg-[var(--surface)] hover:text-[var(--text)]'}`}
+            >
+              <CheckCircle2 className="w-4 h-4" />{tr(selecting ? 'common.cancel' : 'gtd.select')}
+            </button>
             <button onClick={openWeeklyReview} className="h-10 w-10 rounded-xl bg-[var(--primary)] text-white grid place-items-center shadow-sm shrink-0" aria-label={tr('gtd.weeklyReview')}>
               <Sparkles className="w-4 h-4" />
             </button>
@@ -1552,6 +1694,15 @@ export function GTDView({ onBack }: { onBack?: () => void }) {
                 );
               })}
             </div>}
+            {/* A15: hidden must not mean unreachable — the count says how many
+                tasks the start dates are holding back, and this shows them. */}
+            {(deferredCount > 0 || showDeferred) && (
+              <button role="checkbox" aria-checked={showDeferred} onClick={() => setShowDeferred(v => !v)}
+                className="w-full h-9 px-3 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] text-[11px] font-bold text-[var(--text-dim)] hover:text-[var(--text)] flex items-center gap-2">
+                {showDeferred ? <CheckCircle2 className="w-3.5 h-3.5 text-[var(--primary)]" /> : <Circle className="w-3.5 h-3.5" />}
+                {tr('gtd.showDeferred', { n: deferredCount })}
+              </button>
+            )}
           </div>
           )}
         </div>
@@ -1750,6 +1901,25 @@ export function GTDView({ onBack }: { onBack?: () => void }) {
             <button disabled={selectedCount === 0} onClick={() => runBulk('today')} className="h-8 px-3 rounded-lg bg-[var(--surface-2)] text-[var(--text)] text-[11px] font-bold disabled:opacity-40">{tr('gtd.focusToday')}</button>
             <button disabled={selectedCount === 0} onClick={() => runBulk('tomorrow')} className="h-8 px-3 rounded-lg bg-[var(--primary)]/10 text-[var(--primary)] text-[11px] font-bold disabled:opacity-40">{tr('gtd.toTomorrow')}</button>
             <button disabled={selectedCount === 0} onClick={() => runBulk('trash')} className="h-8 px-3 rounded-lg bg-red-500/10 text-red-400 text-[11px] font-bold disabled:opacity-40">{tr('gtd.proc.trash')}</button>
+            {/* A26: the two attributes a multi-select is usually made for —
+                filing a batch into a project and re-rating its priority. */}
+            <div className="w-32">
+              <SelectMenu value="" onChange={bulkSetProject} size="sm" ariaLabel={tr('gtd.bulkProject')}
+                disabled={selectedCount === 0}
+                options={[
+                  { value: '', label: tr('gtd.bulkProject') },
+                  { value: 'none', label: tr('gtd.noProject') },
+                  ...projects.filter(project => project.status === 'active').map(project => ({ value: project.id, label: project.title })),
+                ]} />
+            </div>
+            <div className="w-28">
+              <SelectMenu value="" onChange={bulkSetPriority} size="sm" ariaLabel={tr('gtd.bulkPriority')}
+                disabled={selectedCount === 0}
+                options={[
+                  { value: '', label: tr('gtd.bulkPriority') },
+                  ...([1, 2, 3, 4] as Priority[]).map(p => ({ value: String(p), label: PRIORITY_CONFIG[p].label })),
+                ]} />
+            </div>
           </div>
         )}
 
