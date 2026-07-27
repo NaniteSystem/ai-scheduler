@@ -22,6 +22,15 @@ type Dict = Record<string, string>;
    English dictionary (source of truth for keys).
    ───────────────────────────────────────────────────────────── */
 const en: Dict = {
+  'settings.exportOther': 'Export in other formats',
+  'settings.exportOtherSub': 'One-way exports for spreadsheets, notes apps and calendars.',
+  'settings.exportIcs': 'Calendar (.ics)',
+  'settings.exportCsv': 'Tasks (.csv)',
+  'settings.exportMd': 'Tasks (.md)',
+  'settings.importIcs': 'Import .ics',
+  'settings.importIcsSub': 'Adds events from a calendar file as scheduled blocks.',
+  'settings.importedEvents': 'Imported {n} events.',
+  'settings.importIcsEmpty': 'No usable events found in that file.',
   'gtd.comments': 'Comments',
   'gtd.addComment': 'Write a comment…',
   'gtd.commentEdited': 'edited',
@@ -1105,6 +1114,15 @@ const en: Dict = {
    Russian dictionary.
    ───────────────────────────────────────────────────────────── */
 const ru: Dict = {
+  'settings.exportOther': 'Экспорт в другие форматы',
+  'settings.exportOtherSub': 'Односторонний экспорт для таблиц, заметок и календарей.',
+  'settings.exportIcs': 'Календарь (.ics)',
+  'settings.exportCsv': 'Задачи (.csv)',
+  'settings.exportMd': 'Задачи (.md)',
+  'settings.importIcs': 'Импорт .ics',
+  'settings.importIcsSub': 'Добавит события из файла календаря как блоки расписания.',
+  'settings.importedEvents': 'Импортировано событий: {n}.',
+  'settings.importIcsEmpty': 'В файле не найдено подходящих событий.',
   'gtd.comments': 'Комментарии',
   'gtd.addComment': 'Написать комментарий…',
   'gtd.commentEdited': 'изменён',
@@ -2188,6 +2206,15 @@ const ru: Dict = {
    Japanese dictionary.
    ───────────────────────────────────────────────────────────── */
 const ja: Dict = {
+  'settings.exportOther': '他の形式で書き出す',
+  'settings.exportOtherSub': '表計算・ノート・カレンダー向けの一方向エクスポート。',
+  'settings.exportIcs': 'カレンダー (.ics)',
+  'settings.exportCsv': 'タスク (.csv)',
+  'settings.exportMd': 'タスク (.md)',
+  'settings.importIcs': '.ics を読み込む',
+  'settings.importIcsSub': 'カレンダーファイルの予定をスケジュールブロックとして追加します。',
+  'settings.importedEvents': '{n}件の予定を読み込みました。',
+  'settings.importIcsEmpty': 'このファイルに利用できる予定は見つかりませんでした。',
   'gtd.comments': 'コメント',
   'gtd.addComment': 'コメントを書く…',
   'gtd.commentEdited': '編集済み',

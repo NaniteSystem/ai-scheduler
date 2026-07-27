@@ -6,6 +6,9 @@ import { useT } from '../i18n';
 import { checkExactAlarms, ensureNotifPermission, requestExactAlarms } from '../utils/notifications';
 import { REMINDER_OFFSETS, SNOOZE_MINUTES } from '../domain/reminders';
 import { collectTags } from '../domain/searchQuery';
+import { parseIcs } from '../domain/icalendar';
+import { downloadCsv, downloadIcs, downloadMarkdown } from '../services/exportFile';
+import { createId } from '../domain/id';
 import { tasksFromCsv, toGTDTasks } from '../utils/importCsv';
 import {
   buildBackupPreview,
@@ -60,6 +63,7 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
   const [pendingBackup, setPendingBackup] = useState<PendingBackupImport | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const backupRef = useRef<HTMLInputElement>(null);
+  const icsRef = useRef<HTMLInputElement>(null);
   // null = question doesn't apply here (web, or an OS without the gate).
   const [exactAlarms, setExactAlarms] = useState<boolean | null>(null);
   const [notifTestMsg, setNotifTestMsg] = useState('');
@@ -92,6 +96,36 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
       setNotifTestMsg(t('settings.notifTestSent'));
     } catch {
       setNotifTestMsg(t('settings.notifTestBlocked'));
+    }
+  };
+
+  const onIcsFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const events = parseIcs(await file.text());
+      if (!events.length) { setImportMsg(t('settings.importIcsEmpty')); return; }
+      store.addSessions(events.map(event => {
+        const [hh, mm] = (event.startTime ?? '00:00').split(':').map(Number);
+        return {
+          id: createId('session'),
+          goalId: '',
+          date: event.date,
+          startHour: event.startTime ? hh : 0,
+          startMinute: event.startTime ? mm : 0,
+          durationMinutes: event.durationMinutes ?? 60,
+          title: event.summary,
+          description: event.description ?? '',
+          tasks: [],
+          sessionType: 'regular' as const,
+          status: 'planned' as const,
+          ...(event.startTime ? {} : { allDay: true }),
+        };
+      }));
+      setImportMsg(t('settings.importedEvents', { n: events.length }));
+    } catch {
+      setImportMsg(t('settings.importIcsEmpty'));
     }
   };
 
@@ -532,6 +566,32 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
           <button onClick={exportBackup} className="h-10 rounded-xl bg-[var(--primary)]/10 border border-[var(--primary)]/25 text-[12px] font-bold text-[var(--primary)] flex items-center justify-center gap-1.5"><Download className="w-4 h-4" />{t('settings.export')}</button>
           <button onClick={() => backupRef.current?.click()} className="h-10 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-[12px] font-bold text-[var(--text)] flex items-center justify-center gap-1.5"><Upload className="w-4 h-4" />{t('settings.import')}</button>
         </div>
+        <div className="my-4 h-px bg-[var(--border)]" />
+        <p className="text-[12px] text-[var(--text-dim)] leading-relaxed mb-1">{t('settings.exportOther')}</p>
+        <p className="text-[11px] text-[var(--text-dim)] leading-relaxed mb-3">{t('settings.exportOtherSub')}</p>
+        <div className="grid grid-cols-3 gap-2">
+          <button onClick={() => downloadIcs(sessions, gtdTasks)}
+            className="h-10 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-[11px] font-bold text-[var(--text)]">
+            {t('settings.exportIcs')}
+          </button>
+          <button onClick={() => downloadCsv(gtdTasks, store.projects)}
+            className="h-10 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-[11px] font-bold text-[var(--text)]">
+            {t('settings.exportCsv')}
+          </button>
+          <button onClick={() => downloadMarkdown(gtdTasks, store.projects)}
+            className="h-10 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-[11px] font-bold text-[var(--text)]">
+            {t('settings.exportMd')}
+          </button>
+        </div>
+
+        <div className="my-4 h-px bg-[var(--border)]" />
+        <p className="text-[12px] text-[var(--text-dim)] leading-relaxed mb-3">{t('settings.importIcsSub')}</p>
+        <input ref={icsRef} type="file" accept=".ics,text/calendar" className="hidden" onChange={onIcsFile} />
+        <button onClick={() => icsRef.current?.click()}
+          className="w-full h-10 rounded-xl bg-[var(--primary)]/10 border border-[var(--primary)]/25 text-[12px] font-bold text-[var(--primary)] flex items-center justify-center gap-1.5">
+          <Upload className="w-4 h-4" />{t('settings.importIcs')}
+        </button>
+
         <div className="my-4 h-px bg-[var(--border)]" />
         <p className="text-[12px] text-[var(--text-dim)] leading-relaxed mb-3">{t('settings.importSub')}</p>
         <div className="grid grid-cols-1 gap-2">

@@ -7,6 +7,14 @@ This project uses Semantic Versioning (`MAJOR.MINOR.PATCH`). A version is raised
 Audit follow-up (`docs/FEATURE-AUDIT-2026-07-26.md`): critical defects, then the
 recurrence rework.
 
+### Export and import
+
+- Calendar export to `.ics` (RFC 5545), covering sessions and dated tasks. A
+  recurring series exports once with its rule rather than one event per occurrence.
+- `.ics` import adds events from another calendar as scheduled blocks.
+- Task list exports to CSV for spreadsheets and to a Markdown checklist grouped
+  by project, with subtasks nested and notes quoted.
+
 ### Task detail: comments, dependencies, subtasks
 
 - Dated comments on a task, editable and deletable.
