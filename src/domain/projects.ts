@@ -1,4 +1,5 @@
 import type { GTDTask, Project, ProjectHealth } from '../types.ts';
+import { isOpen } from './taskStatus.ts';
 
 const normalizedTitle = (value: string) => value.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
 
@@ -14,7 +15,7 @@ export const normalizeProject = (project: Project): Project => {
 const projectDate = (project: Project) => project.deadline || project.targetDate || '';
 
 export function deriveProjectHealth(project: Project, tasks: GTDTask[], today: string): ProjectHealth {
-  const open = tasks.filter(task => task.status !== 'done' && task.status !== 'trash' && !task.isArchived);
+  const open = tasks.filter(task => isOpen(task));
   if (open.some(task => typeof (task as GTDTask & { blockingReason?: string }).blockingReason === 'string'
     && !!(task as GTDTask & { blockingReason?: string }).blockingReason?.trim())) return 'blocked';
   if (open.length > 0 && !open.some(task => task.status === 'next-action' || task.status === 'scheduled')) return 'blocked';

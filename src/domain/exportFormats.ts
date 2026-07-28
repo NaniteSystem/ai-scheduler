@@ -77,7 +77,8 @@ export function tasksToMarkdown(
         (task.tags ?? []).map(tag => `#${tag}`).join(' ') || null,
         translateRule(task) || null,
       ].filter(Boolean).join(' · ');
-      lines.push(`- [${task.status === 'done' ? 'x' : ' '}] ${task.title}${meta ? ` — ${meta}` : ''}`);
+      const label = task.status === 'cancelled' ? `~~${task.title}~~` : task.title;
+      lines.push(`- [${task.status === 'done' ? 'x' : ' '}] ${label}${meta ? ` — ${meta}` : ''}`);
       for (const subtask of task.subtasks ?? []) {
         lines.push(`  - [${subtask.done ? 'x' : ' '}] ${subtask.title}`);
       }

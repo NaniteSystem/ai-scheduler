@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useStore } from '../store';
 import { isRecurring } from '../domain/taskTransitions';
+import { isOpen } from '../domain/taskStatus';
 import { useT, useDateLocale, useLang } from '../i18n';
 import type { PlanHorizon, PlanOptions, PlanIntensity, GeneratedDay, GeneratedBlock } from '../types';
 import { format, parseISO, differenceInCalendarWeeks } from 'date-fns';
@@ -34,8 +35,8 @@ export function AIPlanner() {
 
   const activeGoals = goals.filter(g => (g.status ?? 'active') !== 'completed').length;
   const trackedHabits = habits.filter(h => !h.archived).length;
-  const recurring = gtdTasks.filter(t => isRecurring(t) && t.status !== 'done' && t.status !== 'trash' && !t.isArchived).length;
-  const openTasks = gtdTasks.filter(t => !isRecurring(t) && t.status !== 'done' && t.status !== 'trash' && !t.isArchived && (t.scheduledDate || t.dueDate)).length;
+  const recurring = gtdTasks.filter(t => isRecurring(t) && isOpen(t)).length;
+  const openTasks = gtdTasks.filter(t => !isRecurring(t) && isOpen(t) && (t.scheduledDate || t.dueDate)).length;
 
   const sources = [
     { key: 'includeGoals' as const, Ic: Target, c: '#6467f2', label: t('bottomNav.goals'), n: activeGoals },

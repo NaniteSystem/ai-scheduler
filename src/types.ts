@@ -132,7 +132,15 @@ export interface FocusTimer {
   label: string;             // task/session title, for the bar + notification
 }
 
-export type GTDStatus = 'inbox' | 'next-action' | 'scheduled' | 'someday-maybe' | 'done' | 'trash';
+export type GTDStatus =
+  | 'inbox' | 'next-action' | 'scheduled'
+  /** Work explicitly started, as opposed to merely queued (A20). */
+  | 'doing'
+  | 'someday-maybe' | 'done'
+  /** Abandoned on purpose. Terminal like `done`, but never counted as an
+   *  accomplishment — see `domain/taskStatus.ts` (A20). */
+  | 'cancelled'
+  | 'trash';
 
 export type ProjectStatus = 'idea' | 'planned' | 'active' | 'waiting' | 'paused' | 'completed' | 'canceled' | 'archived';
 export type ProjectHealth = 'on-track' | 'at-risk' | 'blocked' | 'unknown';

@@ -1,4 +1,5 @@
 import type { GTDTask } from '../types.ts';
+import { isOpen } from './taskStatus.ts';
 
 /**
  * Links between tasks — dependencies and plain relations — plus subtask ordering.
@@ -8,7 +9,6 @@ import type { GTDTask } from '../types.ts';
  * explain why. All the graph rules live here so they can be tested directly.
  */
 
-const isOpen = (task: GTDTask) => task.status !== 'done' && task.status !== 'trash' && !task.isArchived;
 
 /** Blockers of `task` that are still open, in the order they were added. */
 export function openBlockers(task: GTDTask, tasks: GTDTask[]): GTDTask[] {

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useStore } from '../store';
 import { useT, useDateLocale } from '../i18n';
 import { TRASH_RETENTION_DAYS, daysUntilPurge } from '../domain/trash';
+import { isCompleted, isFinished } from '../domain/taskStatus';
 import { Archive, Trash2, CheckCircle2, Search, Clock, RotateCcw, Target, ChevronLeft, XCircle } from 'lucide-react';
 import { format } from 'date-fns';
 
@@ -31,7 +32,7 @@ export function ArchiveView({ onBack }: { onBack?: () => void }) {
   const statusLabel: Record<string, string> = { done: t('archive.statusDone'), trash: t('archive.statusTrash'), inbox: t('archive.statusInbox') };
 
   const taskItems = gtdTasks
-    .filter(t => t.isArchived || t.status === 'done' || t.status === 'trash')
+    .filter(t => t.isArchived || isFinished(t) || t.status === 'trash')
     .filter(t => filter === 'all' || t.status === filter)
     .filter(t => !q || t.title.toLowerCase().includes(q.toLowerCase()))
     .map((task) => ({ kind: 'task' as const, task, date: task.updatedAt || task.completedAt || task.createdAt }));
@@ -121,8 +122,12 @@ export function ArchiveView({ onBack }: { onBack?: () => void }) {
           const remaining = isTrashed ? daysUntilPurge(task) : 0;
           return (
           <div key={`t-${task.id}`} className="card p-4 group flex items-start gap-4">
-            <div className={`mt-1 shrink-0 ${task.status === 'done' ? 'text-emerald-500' : 'text-red-500'}`}>
-              {task.status === 'done' ? <CheckCircle2 className="w-4 h-4" /> : <Trash2 className="w-4 h-4" />}
+            {/* A20: abandoned is its own outcome — neither a green tick nor a
+                deletion, and reading it as either would misreport the history. */}
+            <div className={`mt-1 shrink-0 ${isCompleted(task) ? 'text-emerald-500' : task.status === 'cancelled' ? 'text-[var(--text-dim)]' : 'text-red-500'}`}>
+              {isCompleted(task) ? <CheckCircle2 className="w-4 h-4" />
+                : task.status === 'cancelled' ? <XCircle className="w-4 h-4" />
+                : <Trash2 className="w-4 h-4" />}
             </div>
             <div className="flex-1 min-w-0">
               <div className="text-[14px] font-medium text-[var(--text)]">{task.title}</div>

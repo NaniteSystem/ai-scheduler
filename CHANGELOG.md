@@ -7,6 +7,18 @@ This project uses Semantic Versioning (`MAJOR.MINOR.PATCH`). A version is raised
 Audit follow-up (`docs/FEATURE-AUDIT-2026-07-26.md`): critical defects, then the
 recurrence rework.
 
+### Task statuses: in progress, cancelled
+
+- "In progress" as a real status. The Do button now records that work started
+  instead of only opening the focus panel, and such tasks show up under Today.
+- "Cancelled" for work dropped on purpose. It ends the task like completion does
+  — out of the lists, off the calendar, no reminders, no longer blocking anything
+  that waited on it — but is never counted as an accomplishment: statistics and
+  project progress leave it out of both halves of the ratio rather than scoring
+  it either way.
+- Both live alongside completed work in the Completed tab and the archive, where
+  cancelled is drawn as its own outcome instead of a tick or a deletion.
+
 ### Task fields and editing
 
 - A start date hides a task from Today and Next Actions until the day it starts.

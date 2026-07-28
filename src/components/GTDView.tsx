@@ -17,7 +17,7 @@ import {
   Wifi, Phone, Home, ShoppingCart,
   Timer, Hourglass, Minus, Circle, CheckCircle2, Calendar, Play,
   SlidersHorizontal, MoreHorizontal, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Pin, ArrowUpRight, Link2, Ban, MessageSquare,
-  Sun, Sparkles, Layers, Target, Repeat, Bell, AlertTriangle, CalendarClock, Copy, Hourglass as HourglassIcon
+  Sun, Sparkles, Layers, Target, Repeat, Bell, AlertTriangle, CalendarClock, Copy, XCircle, Hourglass as HourglassIcon
 } from 'lucide-react';
 import { addDays, format, isToday, isTomorrow, parseISO } from 'date-fns';
 import { createId } from '../domain/id';
@@ -29,6 +29,7 @@ import { matchTask, parseSearchQuery } from '../domain/searchQuery';
 import { blocking, moveSubtask, openBlockers, wouldCreateCycle } from '../domain/taskLinks';
 import { taskRule } from '../domain/taskTransitions';
 import { clampText, deadlineState, isDeferred, NOTES_MAX, textLength, TITLE_MAX } from '../domain/taskFields';
+import { ASSIGNABLE_STATUSES, isFinished, isOpen } from '../domain/taskStatus';
 import { fromLegacyPattern } from '../domain/recurrenceRule';
 import { RecurrenceEditor, RecurrenceSummary } from './ui/RecurrenceEditor';
 
@@ -62,7 +63,9 @@ const STATUS_CONFIG: Record<GTDStatus | string, { label: string; icon: any; colo
   other:         { label: 'gtd.status.other',         icon: Layers,     color: '#64748b', desc: 'gtd.status.otherDesc' },
   scheduled:     { label: 'gtd.status.scheduled',     icon: Calendar,   color: '#3b82f6', desc: 'gtd.status.scheduledDesc' },
   'someday-maybe':{ label: 'gtd.status.someday-maybe', icon: Cloud,      color: '#64748b', desc: 'gtd.status.someday-maybeDesc' },
+  doing:         { label: 'gtd.status.doing',         icon: Play,       color: '#f97316', desc: 'gtd.status.doingDesc' },
   done:          { label: 'gtd.status.done',          icon: CheckCircle2,color: '#22c55e', desc: 'gtd.status.doneDesc' },
+  cancelled:     { label: 'gtd.status.cancelled',     icon: XCircle,    color: '#94a3b8', desc: 'gtd.status.cancelledDesc' },
   trash:         { label: 'gtd.status.trash',         icon: Trash2,     color: '#ef4444', desc: 'gtd.status.trashDesc' },
 };
 
@@ -86,7 +89,7 @@ function TaskCard({ task, compact = false, selecting = false, selected = false, 
   const completeTimer = useRef<number | null>(null);
   const p = PRIORITY_CONFIG[task.priority] || PRIORITY_CONFIG[4];
   const ctx = task.context ? CONTEXT_CONFIG[task.context] : null;
-  const isDue = isOverdue(task) && task.status !== 'done';
+  const isDue = isOverdue(task) && isOpen(task);
   const isTodayDue = task.dueDate && isToday(parseISO(task.dueDate));
   const isTomorrowDue = task.dueDate && isTomorrow(parseISO(task.dueDate));
   const isFocusedToday = hasTodayFocus(task);
@@ -103,7 +106,7 @@ function TaskCard({ task, compact = false, selecting = false, selected = false, 
   const axis = useRef<'h' | 'v' | null>(null);
   const SWIPE_TRIGGER = 80;
   // Touch-only gesture (touch events don't fire for mouse); axis lock below keeps vertical scroll intact.
-  const swipeEnabled = !compact && !selecting && task.status !== 'done';
+  const swipeEnabled = !compact && !selecting && !isFinished(task);
 
   useEffect(() => {
     if (!moreOpen) return;
@@ -198,7 +201,7 @@ function TaskCard({ task, compact = false, selecting = false, selected = false, 
       onTouchEnd={onTouchEnd}
       style={{ transform: `translateX(${dx}px)`, transition: dx === 0 ? 'transform .2s ease, opacity .18s ease, box-shadow .18s ease' : 'none', opacity: completing ? 0.2 : 1 }}
       className={`group relative border rounded-[18px] ${
-        task.status === 'done'
+        isFinished(task)
           ? 'border-[var(--border)] bg-[var(--surface)] opacity-70'
           : isDue
           ? 'border-red-500/30 bg-red-500/5 hover:border-red-500/50'
@@ -238,7 +241,7 @@ function TaskCard({ task, compact = false, selecting = false, selected = false, 
           </button>
         ) : (
           <button
-            onClick={task.status === 'done' ? () => processTask(task.id, 'next-action') : completeTask}
+            onClick={isFinished(task) ? () => processTask(task.id, 'next-action') : completeTask}
             role="checkbox"
             aria-checked={task.status === 'done'}
             className="mt-0.5 shrink-0 transition-transform hover:scale-110"
@@ -246,6 +249,8 @@ function TaskCard({ task, compact = false, selecting = false, selected = false, 
           >
             {task.status === 'done'
               ? <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+              : task.status === 'cancelled'
+              ? <XCircle className="w-4 h-4 text-[var(--text-dim)]" />
               : <Circle className="w-4 h-4 text-[var(--border)] group-hover:text-[#555]" />
             }
           </button>
@@ -258,7 +263,7 @@ function TaskCard({ task, compact = false, selecting = false, selected = false, 
             <div className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${p.dot}`} />
 
             {/* Title */}
-            <button onClick={() => openEditTask(task.id)} className={`text-left text-[13px] font-medium flex-1 hover:underline underline-offset-2 ${task.status === 'done' ? 'line-through text-[var(--text-dim)]' : 'text-[var(--text)]'}`}>
+            <button onClick={() => openEditTask(task.id)} className={`text-left text-[13px] font-medium flex-1 hover:underline underline-offset-2 ${isFinished(task) ? 'line-through text-[var(--text-dim)]' : 'text-[var(--text)]'}`}>
               {task.title}
             </button>
 
@@ -280,6 +285,17 @@ function TaskCard({ task, compact = false, selecting = false, selected = false, 
               }`}>
                 <Calendar className="w-3 h-3" />
                 {isTodayDue ? tr('common.today') : isTomorrowDue ? tr('common.tomorrow') : format(parseISO(task.dueDate), 'MMM d', { locale })}
+              </span>
+            )}
+            {/* A20: in progress is a state worth seeing from the list. */}
+            {task.status === 'doing' && (
+              <span className="flex items-center gap-1 text-[10px] font-bold text-orange-500 bg-orange-500/10 px-1.5 py-0.5 rounded-md">
+                <Play className="w-3 h-3" />{tr('gtd.status.doing')}
+              </span>
+            )}
+            {task.status === 'cancelled' && (
+              <span className="flex items-center gap-1 text-[10px] font-bold text-[var(--text-dim)] bg-[var(--surface-2)] px-1.5 py-0.5 rounded-md">
+                <XCircle className="w-3 h-3" />{tr('gtd.status.cancelled')}
               </span>
             )}
             {/* A16: the hard deadline, loud only once it is close or missed —
@@ -388,9 +404,11 @@ function TaskCard({ task, compact = false, selecting = false, selected = false, 
 
         {/* Actions */}
         <div className="flex items-center gap-1">
-          {task.status !== 'done' && task.status !== 'inbox' && (
+          {!isFinished(task) && task.status !== 'inbox' && (
             <button
-              onClick={() => setDoingTask(task.id)}
+              // A20: "Do" now records that the work started, not just opens the
+              // focus panel — otherwise the status could only be set by hand.
+              onClick={() => { if (task.status !== 'doing') processTask(task.id, 'doing'); setDoingTask(task.id); }}
               title={tr('gtd.startDoing')}
               className="h-7 px-2.5 rounded-lg bg-emerald-500/10 text-emerald-400 text-[10px] font-bold flex items-center gap-1 hover:bg-emerald-500/20 transition-colors opacity-100"
             >
@@ -426,6 +444,13 @@ function TaskCard({ task, compact = false, selecting = false, selected = false, 
                 </div>
                 <button onClick={() => runMoreAction(() => openEditTask(task.id))} className="w-full h-9 px-3 rounded-lg text-left text-[12px] font-semibold text-[var(--text)] hover:bg-[var(--surface-2)] flex items-center gap-2"><Edit2 className="w-3.5 h-3.5" />{tr('gtd.editTask')}</button>
                 <button onClick={() => runMoreAction(() => useStore.getState().duplicateTask(task.id))} className="w-full h-9 px-3 rounded-lg text-left text-[12px] font-semibold text-[var(--text)] hover:bg-[var(--surface-2)] flex items-center gap-2"><Copy className="w-3.5 h-3.5" />{tr('gtd.duplicate')}</button>
+                {/* A20: start and abandon, the two status moves with no other home. */}
+                {task.status !== 'doing' && !isFinished(task) && (
+                  <button onClick={() => runMoreAction(() => processTask(task.id, 'doing'))} className="w-full h-9 px-3 rounded-lg text-left text-[12px] font-semibold text-[var(--text)] hover:bg-[var(--surface-2)] flex items-center gap-2"><Play className="w-3.5 h-3.5" />{tr('gtd.markDoing')}</button>
+                )}
+                {task.status === 'cancelled'
+                  ? <button onClick={() => runMoreAction(() => processTask(task.id, 'next-action'))} className="w-full h-9 px-3 rounded-lg text-left text-[12px] font-semibold text-[var(--text)] hover:bg-[var(--surface-2)] flex items-center gap-2"><Zap className="w-3.5 h-3.5" />{tr('gtd.uncancel')}</button>
+                  : <button onClick={() => runMoreAction(() => processTask(task.id, 'cancelled'))} className="w-full h-9 px-3 rounded-lg text-left text-[12px] font-semibold text-[var(--text-dim)] hover:bg-[var(--surface-2)] flex items-center gap-2"><XCircle className="w-3.5 h-3.5" />{tr('gtd.cancelTask')}</button>}
                 <button onClick={() => runMoreAction(() => useStore.getState().togglePinned(task.id))} className="w-full h-9 px-3 rounded-lg text-left text-[12px] font-semibold text-[var(--text)] hover:bg-[var(--surface-2)] flex items-center gap-2"><Pin className="w-3.5 h-3.5" />{tr(task.pinned ? 'gtd.unpin' : 'gtd.pin')}</button>
                 {task.status !== 'inbox' && <button onClick={() => runMoreAction(() => processTask(task.id, 'inbox'))} className="w-full h-9 px-3 rounded-lg text-left text-[12px] font-semibold text-[var(--text)] hover:bg-[var(--surface-2)] flex items-center gap-2"><Inbox className="w-3.5 h-3.5" />{tr('gtd.moveInbox')}</button>}
                 {task.status !== 'next-action' && <button onClick={() => runMoreAction(() => processTask(task.id, 'next-action', { dueDate: undefined, todayFocusDate: undefined, isTodayFocus: undefined }))} className="w-full h-9 px-3 rounded-lg text-left text-[12px] font-semibold text-[var(--text)] hover:bg-[var(--surface-2)] flex items-center gap-2"><Zap className="w-3.5 h-3.5" />{tr('gtd.moveNext')}</button>}
@@ -603,7 +628,7 @@ function TaskLinksEditor({ task }: { task: GTDTask }) {
         {label(tr('gtd.blockedBy'))}
         <div className="flex flex-wrap gap-1.5 mb-1.5">
           {blockers.map(item => chip(item, () => removeBlocker(task.id, item.id),
-            item.status === 'done' ? 'bg-[var(--surface-2)] text-[var(--text-dim)] line-through' : 'bg-amber-500/12 text-amber-500'))}
+            isFinished(item) ? 'bg-[var(--surface-2)] text-[var(--text-dim)] line-through' : 'bg-amber-500/12 text-amber-500'))}
         </div>
         <button onClick={() => setPicking(picking === 'blocker' ? null : 'blocker')}
           className="h-7 px-2.5 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[11px] text-[var(--text-dim)] hover:text-[var(--text)] flex items-center gap-1.5">
@@ -878,12 +903,10 @@ function EditTaskForm({ task }: { task: GTDTask }) {
             <div>
               <label className="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-wider block mb-1.5">{tr('gtd.statusLabel')}</label>
               <SelectMenu value={status} onChange={(v) => setStatus(v as GTDStatus)} size="sm" ariaLabel={tr('gtd.statusLabel')}
-                options={[
-                  { value: 'inbox', label: tr('gtd.status.inbox') },
-                  { value: 'next-action', label: tr('gtd.status.next-action') },
-                  { value: 'someday-maybe', label: tr('gtd.status.other') },
-                  { value: 'done', label: tr('gtd.status.done') },
-                ]} />
+                options={ASSIGNABLE_STATUSES.map(value => ({
+                  value,
+                  label: tr(value === 'someday-maybe' ? 'gtd.status.other' : STATUS_CONFIG[value].label),
+                }))} />
             </div>
           </div>
 
@@ -1300,7 +1323,7 @@ export function GTDView({ onBack }: { onBack?: () => void }) {
     setListPrefs({ sortDir: update(listPrefs.sortDir) });
   const [priorityFilter, setPriorityFilter] = useState<'all' | Priority>('all');
   const [tagFilter, setTagFilter] = useState<string>('all');
-  const allTags = Array.from(new Set(gtdTasks.filter(t => t.status !== 'done' && t.status !== 'trash' && !t.isArchived).flatMap(t => t.tags || []))).sort();
+  const allTags = Array.from(new Set(gtdTasks.filter(t => isOpen(t)).flatMap(t => t.tags || []))).sort();
   const [selecting, setSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -1343,7 +1366,7 @@ export function GTDView({ onBack }: { onBack?: () => void }) {
   // A15: a task that becomes actionable inside the window belongs in the
   // look-ahead list even without a due date — its start date is its date.
   const upcomingKey = (t: GTDTask) => t.scheduledDate || t.dueDate || t.startDate;
-  const deferredCount = gtdTasks.filter(t => t.status !== 'done' && t.status !== 'trash' && !t.isArchived && isDeferred(t, todayDate)).length;
+  const deferredCount = gtdTasks.filter(t => isOpen(t) && isDeferred(t, todayDate)).length;
   const triageFxColors: Record<TriageDestination, string> = {
     today: '#f59e0b',
     other: '#64748b',
@@ -1355,11 +1378,11 @@ export function GTDView({ onBack }: { onBack?: () => void }) {
   // Count helper for the bucket tabs
   const bucketCount = (id: string) => {
     const activeTasks = gtdTasks
-      .filter(t => t.status !== 'done' && t.status !== 'trash' && !t.isArchived)
+      .filter(t => isOpen(t))
       // A15: a task waiting for its start date is not work you can pick up now,
       // so it must not inflate the badge on Today or Next either.
       .filter(t => !isDeferred(t, todayDate));
-    if (id === 'today') return activeTasks.filter(t => t.status !== 'scheduled' && (hasTodayFocus(t, todayDate) || dueTodayOrOverdue(t))).length;
+    if (id === 'today') return activeTasks.filter(t => t.status !== 'scheduled' && (hasTodayFocus(t, todayDate) || dueTodayOrOverdue(t) || t.status === 'doing')).length;
     if (id === 'upcoming') return activeTasks.filter(t => { const date = upcomingKey(t); return !!date && date >= todayDate && date <= upcomingEnd; }).length;
     if (id === 'other') return activeTasks.filter(t => otherStatuses.includes(t.status)).length;
     if (id === 'next-action') return activeTasks.filter(t => t.status === 'next-action' && !hasTodayFocus(t, todayDate) && !dueTodayOrOverdue(t)).length;
@@ -1368,10 +1391,13 @@ export function GTDView({ onBack }: { onBack?: () => void }) {
 
   // ── Filtered tasks ────────────────────────────────────────────────────────
   const filtered = gtdTasks
-    .filter(t => (t.status !== 'trash' && t.status !== 'done') || gtdFilter === 'done' || gtdFilter === 'trash')
+    .filter(t => (t.status !== 'trash' && !isFinished(t)) || gtdFilter === 'done' || gtdFilter === 'trash')
     .filter(t => {
-      if (gtdFilter === 'today') return t.status !== 'scheduled' && (hasTodayFocus(t, todayDate) || dueTodayOrOverdue(t));
+      if (gtdFilter === 'today') return t.status !== 'scheduled' && (hasTodayFocus(t, todayDate) || dueTodayOrOverdue(t) || t.status === 'doing');
       if (gtdFilter === 'upcoming') { const date = upcomingKey(t); return !!date && date >= todayDate && date <= upcomingEnd; }
+      // A20: the Completed tab is where finished work goes — abandoned included,
+      // otherwise cancelling a task would make it vanish from every list at once.
+      if (gtdFilter === 'done') return isFinished(t);
       if (gtdFilter === 'other') return otherStatuses.includes(t.status);
       if (gtdFilter === 'next-action') return t.status === 'next-action' && !hasTodayFocus(t, todayDate) && !dueTodayOrOverdue(t);
       return t.status === gtdFilter;
@@ -1427,7 +1453,7 @@ export function GTDView({ onBack }: { onBack?: () => void }) {
   }, new Map<string, { total: number; next: number; scheduled: number }>()).entries());
 
   const doneTasks = gtdTasks.filter(t => t.status === 'done');
-  const todayFocusTasks = gtdTasks.filter(t => hasTodayFocus(t, todayDate) && t.status !== 'done');
+  const todayFocusTasks = gtdTasks.filter(t => hasTodayFocus(t, todayDate) && isOpen(t));
   const inboxCount = gtdTasks.filter(t => t.status === 'inbox').length;
   const nextCount = gtdTasks.filter(t => t.status === 'next-action').length;
   const statusConf = STATUS_CONFIG[gtdFilter as GTDStatus] || STATUS_CONFIG.other;
@@ -1934,7 +1960,7 @@ export function GTDView({ onBack }: { onBack?: () => void }) {
 
         {/* Overdue banner — one-tap reschedule (Todoist-style "roll with the punches") */}
         {viewMode === 'lists' && gtdFilter === 'today' && !selecting && (() => {
-          const overdueTasks = filtered.filter(t => isOverdue(t) && t.status !== 'done');
+          const overdueTasks = filtered.filter(t => isOverdue(t) && isOpen(t));
           if (overdueTasks.length === 0) return null;
           const shiftAll = (offset: number) => {
             const d = new Date(); d.setDate(d.getDate() + offset);

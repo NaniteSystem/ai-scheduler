@@ -1,5 +1,6 @@
 import type { GTDStatus, GTDTask, RecurrenceRule, RecurringPattern, Session } from '../types.ts';
 import { createId } from './id.ts';
+import { isFinished } from './taskStatus.ts';
 import { dateKey, fromLegacyPattern, nextOccurrence, occurrences } from './recurrenceRule.ts';
 
 export interface TaskSessionState {
@@ -72,7 +73,7 @@ export function duplicateTask(
   const copy: GTDTask = {
     ...task,
     id: idFactory('task'),
-    status: task.status === 'done' || task.status === 'trash' ? 'next-action' : task.status,
+    status: isFinished(task) || task.status === 'trash' ? 'next-action' : task.status,
     createdAt: timestamp,
     updatedAt: timestamp,
     subtasks: task.subtasks?.map(subtask => ({ ...subtask, id: idFactory('subtask'), done: false })),
@@ -197,7 +198,7 @@ export function transitionSession(
       description: after.description || task.description,
       durationMinutes: after.durationMinutes || task.durationMinutes,
       scheduledDate: after.date || task.scheduledDate,
-      status: task.status === 'done' || task.status === 'trash' ? task.status : 'scheduled',
+      status: isFinished(task) || task.status === 'trash' ? task.status : 'scheduled',
       updatedAt: timestamp,
     }),
   };

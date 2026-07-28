@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { localDateKey } from '../domain/date';
 import { deriveProjectHealth } from '../domain/projects';
+import { isCompleted, isOpen } from '../domain/taskStatus';
 import { useDateLocale, useT } from '../i18n';
 import { useStore } from '../store';
 import { fromLegacyPattern } from '../domain/recurrenceRule';
@@ -163,12 +164,14 @@ export function ProjectsView({ onBack }: { onBack: () => void }) {
   const renderProject = (project: Project) => {
     const tasks = gtdTasks.filter(task => task.projectId === project.id && task.status !== 'trash');
     const open = tasks
-      .filter(task => task.status !== 'done' && !task.isArchived)
+      .filter(task => isOpen(task))
       .sort((a, b) => {
         const dateOrder = (actionableDate(a) || '9999').localeCompare(actionableDate(b) || '9999');
         return dateOrder || a.priority - b.priority || b.createdAt.localeCompare(a.createdAt);
       });
-    const done = tasks.filter(task => task.status === 'done');
+    const done = tasks.filter(task => isCompleted(task));
+    // Cancelled tasks are in neither half, so abandoning work removes it from
+    // the denominator instead of scoring as success or as outstanding (A20).
     const trackedTotal = open.length + done.length;
     const progress = trackedTotal ? Math.round((done.length / trackedTotal) * 100) : 0;
     const overdue = open.filter(task => !!task.dueDate && task.dueDate < today).length;

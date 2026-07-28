@@ -5,6 +5,7 @@ import type { Session, GTDTask, Habit } from '../types';
 import { useStore, habitDueOn } from '../store';
 import { translate } from '../i18n';
 import { hasTodayFocus } from '../domain/taskFocus';
+import { isOpen } from '../domain/taskStatus';
 
 interface WidgetBridgePlugin {
   setToday(opts: { date: string; lines: string; empty: string }): Promise<void>;
@@ -29,7 +30,7 @@ export async function syncWidget(sessions: Session[], tasks: GTDTask[], habits: 
     for (const s of timed) items.push(`${pad(s.startHour)}:${pad(s.startMinute || 0)}  ${s.title}`);
 
     const due = tasks.filter(t =>
-      t.status !== 'done' && t.status !== 'trash' && !t.isArchived &&
+      isOpen(t) &&
       (hasTodayFocus(t, todayKey) || (t.dueDate && t.dueDate.slice(0, 10) <= todayKey)));
     for (const t of due) items.push(`•  ${t.title}`);
 

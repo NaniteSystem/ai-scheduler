@@ -13,6 +13,7 @@ import { migrateLegacyProjects } from './domain/projects';
 import { emptyTrash, purgeExpiredTrash, purgeTask } from './domain/trash';
 import { skipOccurrence } from './domain/recurrenceRule';
 import { clampText, pruneDrafts, TITLE_MAX } from './domain/taskFields';
+import { isFinished, isOpen } from './domain/taskStatus';
 import { removeTag as removeTagFromTasks, renameTag as renameTagOnTasks } from './domain/searchQuery';
 import {
   addBlocker as addBlockerLink,
@@ -272,7 +273,7 @@ function appendSessions(tasks: GTDTask[], current: Session[], incoming: Session[
       sessionId: session.id,
       scheduledDate: session.date || task.scheduledDate,
       durationMinutes: session.durationMinutes || task.durationMinutes,
-      status: task.status === 'done' || task.status === 'trash' ? task.status : 'scheduled' as const,
+      status: isFinished(task) || task.status === 'trash' ? task.status : 'scheduled' as const,
       updatedAt: timestamp,
     };
   });
@@ -826,7 +827,7 @@ export const useStore = create<S>()(persist((set) => ({
     const parent = gtdTasks.find(t => t.id === taskId);
     // G3: finishing the last subtask finishes the parent, but only when asked —
     // plenty of people use subtasks as a checklist and close the parent by hand.
-    if (s.autoCompleteParent && parent && parent.status !== 'done' && allSubtasksDone(parent)) {
+    if (s.autoCompleteParent && parent && isOpen(parent) && allSubtasksDone(parent)) {
       return transitionTaskStatus({ ...s, gtdTasks }, taskId, 'done');
     }
     return { gtdTasks };

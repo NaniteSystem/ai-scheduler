@@ -1,4 +1,5 @@
 import type { GTDTask } from '../types.ts';
+import { isOpen } from './taskStatus.ts';
 
 /**
  * Semantics of the task fields the editor writes: length limits (A29), the
@@ -52,7 +53,7 @@ export type DeadlineState = 'none' | 'overdue' | 'today' | 'soon' | 'later';
  * the deadline is when it stops being worth doing. A finished task has neither.
  */
 export function deadlineState(task: GTDTask, todayKey: string, soonDays = 3): DeadlineState {
-  if (!task.deadline || task.status === 'done' || task.status === 'trash') return 'none';
+  if (!task.deadline || !isOpen(task)) return 'none';
   if (task.deadline < todayKey) return 'overdue';
   if (task.deadline === todayKey) return 'today';
   return task.deadline <= addDays(todayKey, soonDays) ? 'soon' : 'later';

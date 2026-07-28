@@ -2,6 +2,7 @@ import { addDays, parseISO, format, isWeekend, differenceInCalendarDays, getDay 
 import type { PlanInput, GeneratedPlan, GeneratedDay, GeneratedBlock, Goal, Habit } from '../types';
 import { createId } from '../domain/id.ts';
 import { isRecurring, recurringFiresOn } from '../domain/taskTransitions.ts';
+import { isOpen } from '../domain/taskStatus.ts';
 
 export { recurringFiresOn };
 
@@ -184,7 +185,7 @@ function buildDay(input: PlanInput, dateStr: string, scheds: GoalSchedule[]): Ge
 
   // 6. Recurring tasks
   if (options.includeRecurring) for (const t of tasks) {
-    if (!isRecurring(t) || t.status === 'done' || t.status === 'trash' || t.isArchived) continue;
+    if (!isRecurring(t) || !isOpen(t)) continue;
     if (!recurringFiresOn(t, date)) continue;
     const dur = t.durationMinutes || 30;
     const slot = place(wake, dur);
@@ -195,7 +196,7 @@ function buildDay(input: PlanInput, dateStr: string, scheds: GoalSchedule[]): Ge
 
   // 7. One-off tasks (only on their scheduled/due date)
   if (options.includeTasks) for (const t of tasks) {
-    if (isRecurring(t) || t.status === 'done' || t.status === 'trash' || t.isArchived) continue;
+    if (isRecurring(t) || !isOpen(t)) continue;
     if ((t.scheduledDate || t.dueDate || '').slice(0, 10) !== dateStr) continue;
     const dur = t.durationMinutes || 30;
     const slot = place(wake, dur);

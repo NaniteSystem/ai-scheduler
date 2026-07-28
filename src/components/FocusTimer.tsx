@@ -3,6 +3,7 @@ import { useStore } from '../store';
 import { useT } from '../i18n';
 import { Timer, Hourglass, Pause, Play, X, Check, Minus, Plus, Link2 } from 'lucide-react';
 import { syncTimerNotification, notifyTimerComplete, ensureWebNotifPermission } from '../utils/timerNotifications';
+import { isOpen } from '../domain/taskStatus';
 
 function clock(ms: number): string {
   const total = Math.max(0, Math.round(ms / 1000));
@@ -200,7 +201,7 @@ type TimerLink = { linkType: 'task' | 'session' | 'habit' | null; linkId: string
 function TimerLinkPicker({ value, onChange, tasks, sessions, habits }: { value: TimerLink; onChange: (value: TimerLink) => void; tasks: ReturnType<typeof useStore.getState>['gtdTasks']; sessions: ReturnType<typeof useStore.getState>['sessions']; habits: ReturnType<typeof useStore.getState>['habits'] }) {
   const tr = useT();
   const [kind, setKind] = useState<TimerLink['linkType']>(value.linkType);
-  const options = kind === 'task' ? tasks.filter(t => t.status !== 'done' && t.status !== 'trash').map(t => ({ id: t.id, label: t.title }))
+  const options = kind === 'task' ? tasks.filter(t => isOpen(t)).map(t => ({ id: t.id, label: t.title }))
     : kind === 'session' ? sessions.filter(s => s.status !== 'done').map(s => ({ id: s.id, label: s.title }))
     : kind === 'habit' ? habits.filter(h => !h.archived).map(h => ({ id: h.id, label: h.title })) : [];
   const chooseKind = (next: TimerLink['linkType']) => { setKind(next); onChange({ linkType: next, linkId: null, label: '' }); };

@@ -1,4 +1,5 @@
 import type { GTDTask, Session } from '../types.ts';
+import { isOpen } from './taskStatus.ts';
 
 /**
  * When a task's or session's reminders should fire.
@@ -48,7 +49,7 @@ export interface PlannedReminder {
  * immediately, which reads as a bug.
  */
 export function taskReminders(task: GTDTask, now: Date = new Date()): PlannedReminder[] {
-  if (task.status === 'done' || task.status === 'trash') return [];
+  if (!isOpen(task)) return [];
   const out: PlannedReminder[] = [];
   const dueAt = taskDueAt(task);
 
@@ -91,7 +92,7 @@ export function deadlineWarnings(tasks: GTDTask[], daysAhead: number, now: Date 
   if (daysAhead <= 0) return [];
   const out: { task: GTDTask; at: Date }[] = [];
   for (const task of tasks) {
-    if (task.status === 'done' || task.status === 'trash' || task.isArchived) continue;
+    if (!isOpen(task)) continue;
     const dueAt = taskDueAt(task);
     if (!dueAt) continue;
     const at = new Date(dueAt.getTime() - daysAhead * 24 * 60 * 60_000);
@@ -133,13 +134,13 @@ export function nextDailyAt(time: string, now: Date = new Date()): Date | null {
 /** Tasks that belong in a given day's plan summary. */
 export function tasksDueOn(tasks: GTDTask[], dateKey: string): GTDTask[] {
   return tasks.filter(task =>
-    task.status !== 'done' && task.status !== 'trash' && !task.isArchived
+    isOpen(task)
     && (task.dueDate === dateKey || task.todayFocusDate === dateKey));
 }
 
 /** Open tasks whose due date has already passed — the evening rollover list. */
 export function overdueTasks(tasks: GTDTask[], dateKey: string): GTDTask[] {
   return tasks.filter(task =>
-    task.status !== 'done' && task.status !== 'trash' && !task.isArchived
+    isOpen(task)
     && !!task.dueDate && task.dueDate < dateKey);
 }

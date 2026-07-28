@@ -26,6 +26,7 @@ import { Drawer } from './components/ui/Drawer';
 import { fmtHours, fmtDur } from './utils/duration';
 import { formatClock } from './utils/time';
 import { hasTodayFocus } from './domain/taskFocus';
+import { isOpen } from './domain/taskStatus';
 import { isRecurring, taskRule } from './domain/taskTransitions';
 import { fromLegacyPattern } from './domain/recurrenceRule';
 import { RecurrenceSummary } from './components/ui/RecurrenceEditor';
@@ -399,7 +400,7 @@ export default function App(){
   const _tomorrow=addDays(_now,1);
   const _todayStr=format(_now,'yyyy-MM-dd');
   const byStart=(a:Session,b:Session)=>(a.startHour*60+(a.startMinute||0))-(b.startHour*60+(b.startMinute||0));
-  const taskActive=(tk:GTDTask)=>tk.status!=='done'&&tk.status!=='trash';
+  const taskActive=(tk:GTDTask)=>isOpen(tk);
   const sessionsOn=(d:Date)=>sessions.filter(s=>!!s.date&&isSameDay(parseISO(s.date),d));
   const sessionsTodayAll=sessionsOn(_now);
   const sessionsTomorrowAll=sessionsOn(_tomorrow);
@@ -620,7 +621,7 @@ export default function App(){
 {/* ═══════════════════ MANAGER ═══════════════════ */}
 {activeView==='manager'&&(()=>{
   const trackedHabits=habits.filter(h=>!h.archived);
-  const openTasks=gtdTasks.filter(t=>t.status!=='done'&&t.status!=='trash'&&!t.isArchived);
+  const openTasks=gtdTasks.filter(t=>isOpen(t));
   const unsortedTasks=gtdTasks.filter(t=>t.status==='inbox'&&!t.processedAt&&!t.isArchived);
   const activeGoals=goals.filter(g=>(g.status??'active')==='active');
   const totalHoursLogged=+(sessions.filter(s=>s.status==='done').reduce((a,s)=>a+s.durationMinutes,0)/60).toFixed(1);
@@ -779,7 +780,7 @@ export default function App(){
 {activeView==='progress'&&(()=>{
   const activeGoals=goals.filter(g=>(g.status??'active')==='active');
   const trackedHabits=habits.filter(h=>!h.archived);
-  const openTasks=gtdTasks.filter(t=>t.status!=='done'&&t.status!=='trash'&&!t.isArchived);
+  const openTasks=gtdTasks.filter(t=>isOpen(t));
   const recurringTasks=openTasks.filter(isRecurring);
   return <div className="px-4 md:px-10 py-6 md:py-8 max-w-[1300px] space-y-7">
   <div className="anim-fade flex items-start justify-between gap-3">

@@ -576,6 +576,9 @@ const en: Dict = {
   'gtd.status.scheduled': 'Planned', 'gtd.status.scheduledDesc': 'Reserved on your calendar',
   'gtd.status.someday-maybe': 'Someday', 'gtd.status.someday-maybeDesc': 'Maybe later',
   'gtd.status.reference': 'Reference', 'gtd.status.referenceDesc': 'Info & notes',
+  'gtd.status.doing': 'In progress', 'gtd.status.doingDesc': 'Started, not finished',
+  'gtd.status.cancelled': 'Cancelled', 'gtd.status.cancelledDesc': 'Dropped on purpose',
+  'gtd.markDoing': 'Start working', 'gtd.cancelTask': 'Cancel task', 'gtd.uncancel': 'Bring back',
   'gtd.status.done': 'Completed', 'gtd.status.doneDesc': 'Finished',
   'gtd.status.trash': 'Trash', 'gtd.status.trashDesc': 'Deleted',
   // contexts
@@ -1681,6 +1684,9 @@ const ru: Dict = {
   'gtd.status.scheduled': 'Запланировано', 'gtd.status.scheduledDesc': 'В календаре',
   'gtd.status.someday-maybe': 'Когда-нибудь', 'gtd.status.someday-maybeDesc': 'Может быть позже',
   'gtd.status.reference': 'Справка', 'gtd.status.referenceDesc': 'Инфо и заметки',
+  'gtd.status.doing': 'В работе', 'gtd.status.doingDesc': 'Начата, не закончена',
+  'gtd.status.cancelled': 'Отменена', 'gtd.status.cancelledDesc': 'Оставлена намеренно',
+  'gtd.markDoing': 'Взять в работу', 'gtd.cancelTask': 'Отменить задачу', 'gtd.uncancel': 'Вернуть в работу',
   'gtd.status.done': 'Выполнено', 'gtd.status.doneDesc': 'Завершено',
   'gtd.status.trash': 'Корзина', 'gtd.status.trashDesc': 'Удалено',
   // contexts
@@ -2787,6 +2793,9 @@ const ja: Dict = {
   'gtd.status.scheduled': '予定済み', 'gtd.status.scheduledDesc': 'カレンダーに時間を確保済み',
   'gtd.status.someday-maybe': 'いつか', 'gtd.status.someday-maybeDesc': 'たぶん後で',
   'gtd.status.reference': '資料', 'gtd.status.referenceDesc': '情報とメモ',
+  'gtd.status.doing': '作業中', 'gtd.status.doingDesc': '着手済み・未完了',
+  'gtd.status.cancelled': '中止', 'gtd.status.cancelledDesc': '意図的に取りやめ',
+  'gtd.markDoing': '作業を始める', 'gtd.cancelTask': 'タスクを中止', 'gtd.uncancel': '再開する',
   'gtd.status.done': '完了', 'gtd.status.doneDesc': '済み',
   'gtd.status.trash': 'ゴミ箱', 'gtd.status.trashDesc': '削除済み',
   // contexts

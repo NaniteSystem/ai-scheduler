@@ -2,6 +2,7 @@ import { format } from 'date-fns';
 import type { Session, GTDTask, Habit, Goal } from '../types';
 import { habitDueOn } from '../store';
 import { llmJson } from './llm';
+import { isOpen } from '../domain/taskStatus';
 
 // ─── AI weekly review: deterministic stats + LLM narrative ─────────────────
 
@@ -39,7 +40,7 @@ export function collectWeekStats(sessions: Session[], tasks: GTDTask[], habits: 
     }
   }
 
-  const open = tasks.filter(t => t.status !== 'done' && t.status !== 'trash' && !t.isArchived);
+  const open = tasks.filter(t => isOpen(t));
   const staleCut = new Date(now); staleCut.setDate(staleCut.getDate() - 14);
   const stale = open
     .filter(t => new Date(t.updatedAt || t.createdAt) < staleCut)
