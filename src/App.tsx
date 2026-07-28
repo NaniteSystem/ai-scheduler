@@ -206,6 +206,8 @@ export default function App(){
   // Trash is a 30-day window, not an archive: expire it once per launch so
   // deleted tasks stop accumulating in localStorage forever.
   useEffect(()=>{ store.purgeExpiredTrash(); },[]); // eslint-disable-line react-hooks/exhaustive-deps
+  // B15: carry yesterday's unfinished work forward, when asked to.
+  useEffect(()=>{ store.rolloverOverdueTasks(); },[]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>{ initTimerActionListener(); initReminderActionListener(); },[]);
   useEffect(()=>{ if(store.pendingGoalId){ setSelectedGoalId(store.pendingGoalId); store.setPendingGoalId(null); } },[store.pendingGoalId]);
   const[selectedGoalId,setSelectedGoalId]=useState<string|null>(null);

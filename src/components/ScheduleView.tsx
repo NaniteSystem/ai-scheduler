@@ -3,13 +3,14 @@ import { useBackClose } from '../hooks/useHardwareBack';
 import { format, isToday, isSameDay, addDays, addMonths, addYears, startOfMonth, endOfMonth, startOfWeek, getYear, getMonth, differenceInCalendarWeeks, differenceInCalendarDays, parseISO, isSameMonth, addWeeks } from 'date-fns';
 import { useT, useDateLocale } from '../i18n';
 import type { Session, Goal, SessionType, RecurringPattern } from '../types';
-import { ChevronLeft, ChevronRight, ChevronDown, Plus, RotateCcw, X, Repeat, Clock, Target, CalendarDays, Bell, MapPin, Link as LinkIcon, Check } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ChevronDown, Plus, RotateCcw, X, Repeat, Clock, Target, CalendarDays, Bell, MapPin, Link as LinkIcon, Check, AlertTriangle } from 'lucide-react';
 import { TimePicker } from './ui/TimePicker';
 import { DatePicker } from './ui/DatePicker';
 import { IconPicker, SessionIcon } from './ui/IconPicker';
 import { fmtDur } from '../utils/duration';
 import { WeekGrid } from './WeekGrid';
 import { SelectMenu } from './ui/SelectMenu';
+import { conflictsWith, freeWindows, overlappingIds } from '../domain/dayPlan';
 import { extractNLDate } from '../utils/nlDate';
 import { createId } from '../domain/id';
 import { fromLegacyPattern } from '../domain/recurrenceRule';
@@ -186,6 +187,25 @@ function layoutDay(items: Session[]): Record<string, { col: number; cols: number
     i = j;
   }
   return res;
+}
+
+interface GoalSlice { goal: Goal; mins: number; count: number }
+
+/**
+ * Append a bucket for sessions that belong to no goal.
+ *
+ * Grouping strictly by goal drops every goal-less block, which made the time
+ * breakdown disagree with the session count sitting right above it.
+ */
+function withUngrouped(slices: GoalSlice[], sessions: Session[], goals: Goal[], label: string): GoalSlice[] {
+  const known = new Set(goals.map(goal => goal.id));
+  const loose = sessions.filter(session => !session.goalId || !known.has(session.goalId));
+  if (!loose.length) return slices;
+  return [...slices, {
+    goal: { id: '__ungrouped', title: label, emoji: '📅', color: 'var(--text-dim)' } as Goal,
+    mins: loose.reduce((total, session) => total + session.durationMinutes, 0),
+    count: loose.length,
+  }];
 }
 
 export function ScheduleView({ ws, days, sessions, goals, weekOffset, store, goalColor, goalEmoji }: Props) {
@@ -508,11 +528,14 @@ export function ScheduleView({ ws, days, sessions, goals, weekOffset, store, goa
   const weekSessions = sessions.filter(s => weekDateStrs.includes(s.date));
   const totalWeekMin = weekSessions.reduce((a, s) => a + s.durationMinutes, 0);
   const doneWeekMin = weekSessions.filter(s => s.status === 'done').reduce((a, s) => a + s.durationMinutes, 0);
-  const perGoal = goals.map(g => {
+  // Blocks with no goal -- a plain calendar entry, anything imported from .ics --
+  // used to fall out of this breakdown entirely, so the panel could report "no
+  // sessions" while the counter above it showed several.
+  const perGoal = withUngrouped(goals.map(g => {
     const gs = weekSessions.filter(s => s.goalId === g.id);
     const mins = gs.reduce((a, s) => a + s.durationMinutes, 0);
     return { goal: g, mins, count: gs.length };
-  }).filter(x => x.mins > 0).sort((a, b) => b.mins - a.mins);
+  }), weekSessions, goals, tr('sched.otherTime')).filter(x => x.mins > 0).sort((a, b) => b.mins - a.mins);
   const maxGoalMin = Math.max(...perGoal.map(p => p.mins), 1);
   const hShort = tr('common.hourShort');
   const fmtH = (min: number) => (min / 60) % 1 === 0 ? `${min / 60}${hShort}` : `${(min / 60).toFixed(1)}${hShort}`;
@@ -658,7 +681,7 @@ export function ScheduleView({ ws, days, sessions, goals, weekOffset, store, goa
         const daySessions = sessions.filter(s => s.date === dateStr).sort((a, b) => (a.startHour * 60 + (a.startMinute || 0)) - (b.startHour * 60 + (b.startMinute || 0)));
         const dayMin = daySessions.reduce((a, s) => a + s.durationMinutes, 0);
         const dayDoneMin = daySessions.filter(s => s.status === 'done').reduce((a, s) => a + s.durationMinutes, 0);
-        const dayPerGoal = goals.map(g => { const gs = daySessions.filter(s => s.goalId === g.id); return { goal: g, mins: gs.reduce((a, s) => a + s.durationMinutes, 0), count: gs.length }; }).filter(x => x.mins > 0).sort((a, b) => b.mins - a.mins);
+        const dayPerGoal = withUngrouped(goals.map(g => { const gs = daySessions.filter(s => s.goalId === g.id); return { goal: g, mins: gs.reduce((a, s) => a + s.durationMinutes, 0), count: gs.length }; }), daySessions, goals, tr('sched.otherTime')).filter(x => x.mins > 0).sort((a, b) => b.mins - a.mins);
         const maxDayGoal = Math.max(...dayPerGoal.map(p => p.mins), 1);
         const stripStart = startOfWeek(selectedDay, { weekStartsOn: wkStart });
         const stripDays = Array.from({ length: 7 }, (_, i) => addDays(stripStart, i));
@@ -711,7 +734,15 @@ export function ScheduleView({ ws, days, sessions, goals, weekOffset, store, goa
                       </div>
                     );
                   })}
-                  {(() => { const layout = layoutDay(daySessions.filter(s => !s.allDay)); return daySessions.filter(s => !s.allDay).map(s => {
+                  {/* B20: the gaps worth using, drawn behind the blocks so an
+                      empty stretch reads as an opportunity, not as dead space. */}
+                  {freeWindows(daySessions, dateStr, { start: START_H * 60, end: END_H * 60 }, 45).map(gap => (
+                    <div key={`free-${gap.start}`} className="absolute left-2 right-2 rounded-lg border border-dashed border-[var(--border)] pointer-events-none flex items-start justify-end px-2 py-1"
+                      style={{ top: ((gap.start - START_H * 60) / 60) * HOUR_H, height: ((gap.end - gap.start) / 60) * HOUR_H - 2 }}>
+                      <span className="text-[10px] font-bold text-[var(--text-dim)]">{tr('sched.freeFor', { d: fmtDur(gap.end - gap.start, store.lang) })}</span>
+                    </div>
+                  ))}
+                  {(() => { const timed = daySessions.filter(s => !s.allDay); const layout = layoutDay(timed); const clashing = overlappingIds(daySessions, dateStr); return timed.map(s => {
                     const color = s.color || (s.sessionType === 'checkpoint' ? '#ef4444' : goalColor(s.goalId));
                     const top = ((s.startHour * 60 + (s.startMinute || 0) - START_H * 60) / 60) * HOUR_H;
                     const height = Math.max(20, (s.durationMinutes / 60) * HOUR_H - 2);
@@ -724,7 +755,7 @@ export function ScheduleView({ ws, days, sessions, goals, weekOffset, store, goa
                         style={{ top, height, left: `calc(${(lay.col / lay.cols) * 100}% + 6px)`, width: `calc(${100 / lay.cols}% - 10px)`, background: `${color}${s.status === 'done' ? '44' : 'dd'}`, borderLeft: `3px solid ${color}`, touchAction: 'none' }}>
                         <div className="px-3 py-1.5 h-full flex flex-col">
                           <div className={`text-[11px] font-bold ${s.status === 'done' ? 'text-[var(--text)]' : 'text-white'} truncate leading-tight flex items-center gap-1`}>
-                            {s.seriesId && <Repeat className="w-2.5 h-2.5 shrink-0 opacity-80" />}{s.icon ? <SessionIcon name={s.icon} className="w-3 h-3 shrink-0 inline" /> : <span>{goalEmoji(s.goalId)}</span>} {s.title}
+                            {s.seriesId && <Repeat className="w-2.5 h-2.5 shrink-0 opacity-80" />}{clashing.has(s.id) && <AlertTriangle className="w-3 h-3 shrink-0" aria-label={tr('sched.overlapWarning')} />}{s.icon ? <SessionIcon name={s.icon} className="w-3 h-3 shrink-0 inline" /> : <span>{goalEmoji(s.goalId)}</span>} {s.title}
                           </div>
                           {height > 34 && <div className={`mono text-[11px] ${s.status === 'done' ? 'text-[var(--text-dim)]' : 'text-white/70'} mt-0.5`}>{String(s.startHour).padStart(2, '0')}:{String(s.startMinute || 0).padStart(2, '0')}{s.openEnd ? '' : ' · ' + fmtDur(s.durationMinutes, store.lang)}</div>}
                           {height > 55 && cleanSessionNote(s.description) && <div className={`text-[11px] ${s.status === 'done' ? 'text-[var(--text-dim)]' : 'text-white/60'} mt-1 line-clamp-2 leading-snug`}>{cleanSessionNote(s.description)}</div>}
@@ -1048,6 +1079,13 @@ function CreateSessionModal({ draft, setDraft, days, goals, sessions, weekStarts
   const baseDate = draft.date ? parseISO(draft.date) : days[draft.dayIdx];
   const baseDateStr = format(baseDate, 'yyyy-MM-dd');
   const occCount = expandRecurrence(baseDate, draft.recurrence, draft.weekdays).length;
+  // B19: a warning, not a block. Overlapping on purpose is a real plan
+  // (a call during a work block), so this says what collides and stops there.
+  const clashes = draft.allDay ? [] : conflictsWith(
+    sessions, baseDateStr,
+    { start: draft.startMin, end: draft.startMin + (draft.openEnd ? 60 : draft.durationMinutes) },
+    draft.editId,
+  );
   const toggleWeekday = (v: number) => upd({ weekdays: draft.weekdays.includes(v) ? draft.weekdays.filter(d => d !== v) : [...draft.weekdays, v] });
   const [showSug, setShowSug] = useState(false);
   useBackClose(showSug, () => setShowSug(false));
@@ -1235,6 +1273,14 @@ function CreateSessionModal({ draft, setDraft, days, goals, sessions, weekStarts
                 </span>
               </button>
             </div>
+            {!draft.allDay && clashes.length > 0 && (
+              <div role="status" className="mt-2 rounded-lg bg-amber-500/10 border border-amber-500/30 px-3 py-2 flex items-start gap-2">
+                <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
+                <span className="text-[11px] text-[var(--text)] leading-relaxed">
+                  {tr('sched.overlapsWith', { titles: clashes.map(s => s.title).join(', ') })}
+                </span>
+              </div>
+            )}
             {!draft.allDay && (<>
               <TimePicker label={tr('sched.start')} value={draft.startMin} onChange={v => upd({ startMin: v })} />
               {draft.openEnd ? (

@@ -1452,6 +1452,11 @@ export function GTDView({ onBack }: { onBack?: () => void }) {
     return acc;
   }, new Map<string, { total: number; next: number; scheduled: number }>()).entries());
 
+  // B14: in the day lists, overdue items are pulled to the top as their own
+  // group; everywhere else the chosen sort stays untouched.
+  const overdueSplit = (gtdFilter === 'today' || gtdFilter === 'next-action') && filtered.some(t => isOverdue(t)) && filtered.some(t => !isOverdue(t));
+  const overdueInList = filtered.filter(t => isOverdue(t));
+  const listed = overdueSplit ? [...overdueInList, ...filtered.filter(t => !isOverdue(t))] : filtered;
   const doneTasks = gtdTasks.filter(t => t.status === 'done');
   const todayFocusTasks = gtdTasks.filter(t => hasTodayFocus(t, todayDate) && isOpen(t));
   const inboxCount = gtdTasks.filter(t => t.status === 'inbox').length;
@@ -2005,7 +2010,7 @@ export function GTDView({ onBack }: { onBack?: () => void }) {
 
         {viewMode === 'lists' && <div className="space-y-3">
           <AnimatePresence mode="popLayout" initial={false}>
-          {filtered.map((task, idx) => (
+          {listed.map((task, idx) => (
             <motion.div
               key={task.id}
               layout
@@ -2014,9 +2019,19 @@ export function GTDView({ onBack }: { onBack?: () => void }) {
               exit={{ opacity: 0, scale: 0.95 }}
               transition={{ duration: 0.2 }}
             >
-            {(gtdFilter === 'scheduled' || gtdFilter === 'upcoming') && (idx === 0 || taskDateKey(task) !== taskDateKey(filtered[idx - 1])) && (
+            {(gtdFilter === 'scheduled' || gtdFilter === 'upcoming') && (idx === 0 || taskDateKey(task) !== taskDateKey(listed[idx - 1])) && (
               <div className="flex items-center gap-2 pt-2 pb-3 first:pt-0">
                 <span className="text-[11px] font-bold text-[var(--text-dim)] uppercase tracking-wider">{dateGroupLabel(taskDateKey(task))}</span>
+                <span className="flex-1 h-px bg-[var(--border)]" />
+              </div>
+            )}
+            {/* B14: late work gets its own heading rather than sitting mixed in
+                with today's, where it reads as just another item. */}
+            {overdueSplit && (idx === 0 || isOverdue(task) !== isOverdue(listed[idx - 1])) && (
+              <div className="flex items-center gap-2 pt-2 pb-3 first:pt-0">
+                <span className={`text-[11px] font-bold uppercase tracking-wider ${isOverdue(task) ? 'text-red-400' : 'text-[var(--text-dim)]'}`}>
+                  {isOverdue(task) ? tr('gtd.overdueN', { n: overdueInList.length }) : tr('gtd.dueNow')}
+                </span>
                 <span className="flex-1 h-px bg-[var(--border)]" />
               </div>
             )}

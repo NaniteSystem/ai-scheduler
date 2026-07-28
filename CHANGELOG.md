@@ -7,6 +7,21 @@ This project uses Semantic Versioning (`MAJOR.MINOR.PATCH`). A version is raised
 Audit follow-up (`docs/FEATURE-AUDIT-2026-07-26.md`): critical defects, then the
 recurrence rework.
 
+### Planning: overdue, overlaps, free windows
+
+- Overdue tasks get their own heading in the day lists instead of sitting mixed
+  in with what is actually due now.
+- An option to carry overdue tasks to today at launch. Off by default; it moves
+  only the due date, and leaves alone anything already booked into the calendar.
+- Overlapping calendar blocks are flagged on the block itself, and the session
+  editor names what a new block would collide with before it is saved.
+- The day view marks the gaps between blocks, so free time reads as available
+  rather than as empty space.
+- Fixed: the day and week time breakdowns grouped strictly by goal, so blocks
+  belonging to no goal -- any plain calendar entry, and everything created by
+  `.ics` import -- fell out entirely. The panel could report "no sessions for
+  this day" beside a counter showing three.
+
 ### Task statuses: in progress, cancelled
 
 - "In progress" as a real status. The Do button now records that work started

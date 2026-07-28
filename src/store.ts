@@ -13,6 +13,8 @@ import { migrateLegacyProjects } from './domain/projects';
 import { emptyTrash, purgeExpiredTrash, purgeTask } from './domain/trash';
 import { skipOccurrence } from './domain/recurrenceRule';
 import { clampText, pruneDrafts, TITLE_MAX } from './domain/taskFields';
+import { rolloverOverdue } from './domain/dayPlan';
+import { localDateKey } from './domain/date';
 import { isFinished, isOpen } from './domain/taskStatus';
 import { removeTag as removeTagFromTasks, renameTag as renameTagOnTasks } from './domain/searchQuery';
 import {
@@ -458,6 +460,11 @@ interface S {
   /** Tick the parent automatically once every subtask is done (G3). */
   autoCompleteParent: boolean;
   setAutoCompleteParent: (on: boolean) => void;
+  /** Carry overdue tasks to today at launch instead of leaving them behind (B15). */
+  autoRolloverOverdue: boolean;
+  setAutoRolloverOverdue: (on: boolean) => void;
+  /** Run the carry-forward once per app start, when the option is on. */
+  rolloverOverdueTasks: () => void;
   // ── Tags (E10/E11/E12) ──
   tagMeta: TagMeta[];
   setTagColor: (name: string, color: string) => void;
@@ -979,6 +986,13 @@ export const useStore = create<S>()(persist((set) => ({
   }),
   autoCompleteParent: false,
   setAutoCompleteParent: (on) => set({ autoCompleteParent: on }),
+  autoRolloverOverdue: false,
+  setAutoRolloverOverdue: (on) => set({ autoRolloverOverdue: on }),
+  rolloverOverdueTasks: () => set((s) => {
+    if (!s.autoRolloverOverdue) return {};
+    const gtdTasks = rolloverOverdue(s.gtdTasks, localDateKey());
+    return gtdTasks === s.gtdTasks ? {} : { gtdTasks };
+  }),
   tagMeta: [],
   setTagColor: (name, color) => set((s) => {
     const key = name.trim().toLowerCase();
@@ -1264,6 +1278,7 @@ export const useStore = create<S>()(persist((set) => ({
     projects: s.projects,
     tagMeta: s.tagMeta,
     autoCompleteParent: s.autoCompleteParent,
+    autoRolloverOverdue: s.autoRolloverOverdue,
     searchHistory: s.searchHistory,
     defaultProjectId: s.defaultProjectId,
     listPrefs: s.listPrefs,

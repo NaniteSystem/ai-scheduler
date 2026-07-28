@@ -6,6 +6,8 @@ import { useT } from '../i18n';
 import { checkExactAlarms, ensureNotifPermission, requestExactAlarms } from '../utils/notifications';
 import { REMINDER_OFFSETS, SNOOZE_MINUTES } from '../domain/reminders';
 import { collectTags } from '../domain/searchQuery';
+import { overdueCount } from '../domain/dayPlan';
+import { localDateKey } from '../domain/date';
 import { parseIcs } from '../domain/icalendar';
 import { downloadCsv, downloadIcs, downloadMarkdown } from '../services/exportFile';
 import { createId } from '../domain/id';
@@ -69,6 +71,7 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
   const [notifTestMsg, setNotifTestMsg] = useState('');
   const [renaming, setRenaming] = useState<{ name: string; value: string } | null>(null);
   const tags = collectTags(gtdTasks);
+  const overdueNow = overdueCount(gtdTasks, localDateKey());
 
   useEffect(() => { checkExactAlarms().then(setExactAlarms); }, []);
 
@@ -480,6 +483,20 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
           </div>
           <Toggle on={store.autoCompleteParent} onClick={() => store.setAutoCompleteParent(!store.autoCompleteParent)}
             labelledBy="auto-parent-label" describedBy="auto-parent-desc" />
+        </div>
+
+        <div className="my-4 h-px bg-[var(--border)]" />
+        {/* B15: opt-in, because moving dates behind the user's back is exactly
+            what makes a planner untrustworthy for the people who don't want it. */}
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div id="auto-rollover-label" className="text-[13px] text-[var(--text)] font-medium">{t('settings.autoRollover')}</div>
+            <div id="auto-rollover-desc" className="text-[11px] text-[var(--text-dim)]">
+              {overdueNow > 0 ? t('settings.autoRolloverCount', { n: overdueNow }) : t('settings.autoRolloverSub')}
+            </div>
+          </div>
+          <Toggle on={store.autoRolloverOverdue} onClick={() => store.setAutoRolloverOverdue(!store.autoRolloverOverdue)}
+            labelledBy="auto-rollover-label" describedBy="auto-rollover-desc" />
         </div>
       </div>
 
