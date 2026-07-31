@@ -1,5 +1,16 @@
 type Translate = (key: string) => string;
 
+/**
+ * The raw reason, for the "show details" disclosure (L15).
+ *
+ * Deliberately separate from the message: a code like `invalid-habit-groups`
+ * tells a user nothing, but it is exactly what makes a bug report actionable.
+ */
+export function backupImportErrorDetail(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  return typeof error === 'string' ? error : 'unknown-error';
+}
+
 export function backupImportErrorMessage(error: unknown, t: Translate): string {
   if (!(error instanceof Error)) return t('settings.backupErr');
 

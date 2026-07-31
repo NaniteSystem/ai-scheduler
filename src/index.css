@@ -43,6 +43,15 @@
   --nav-bg:rgba(24,26,33,.86);
 }
 
+/* Skeleton placeholders (L6). The sweep is a background animation, so the
+   reduce-motion rules above quiet it along with everything else. */
+.skeleton{
+  background:linear-gradient(90deg,var(--surface-2) 25%,var(--border) 37%,var(--surface-2) 63%);
+  background-size:400% 100%;
+  animation:skeleton-sweep 1.4s ease infinite;
+}
+@keyframes skeleton-sweep{0%{background-position:100% 50%}100%{background-position:0 50%}}
+
 /* ── Appearance settings (section M) ───────────────────────────────────────
    AMOLED (M4): true black, so unlit pixels really are off on an OLED panel.
    Applied only together with .theme-dark — black surfaces on a light theme

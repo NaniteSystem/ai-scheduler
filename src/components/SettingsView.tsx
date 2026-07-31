@@ -23,7 +23,7 @@ import {
 } from '../services/backup';
 import { APP_VERSION } from '../version';
 import { BackupImportPreview } from './BackupImportPreview';
-import { backupImportErrorMessage } from './settingsBackupImportError';
+import { backupImportErrorMessage, backupImportErrorDetail } from './settingsBackupImportError';
 import { User, Info, Clock, Target, Sparkles, Calendar, Check, Languages, LayoutGrid, Download, Upload, Trash2, Bell, ChevronLeft, Hash } from 'lucide-react';
 
 function Toggle({ on, onClick, labelledBy, describedBy }: {
@@ -39,6 +39,11 @@ function Toggle({ on, onClick, labelledBy, describedBy }: {
       <span aria-hidden="true" className={`block w-6 h-6 rounded-full bg-white shadow transition-transform ${on ? 'translate-x-5' : ''}`} />
     </button>
   );
+}
+
+/** Inline "working on it" mark for buttons that wait on I/O (L7). */
+function Spinner() {
+  return <span aria-hidden="true" className="w-4 h-4 rounded-full border-2 border-current border-t-transparent animate-spin shrink-0" />;
 }
 
 /** "15 min before" / "1 h before" / "2 d before". */
@@ -64,6 +69,8 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
   const [name, setName] = useState(userName);
   const [saved, setSaved] = useState(false);
   const [importMsg, setImportMsg] = useState('');
+  // L15: the technical reason behind the last failure, hidden until asked for.
+  const [importDetail, setImportDetail] = useState('');
   const [pendingBackup, setPendingBackup] = useState<PendingBackupImport | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const backupRef = useRef<HTMLInputElement>(null);
@@ -71,6 +78,9 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
   // null = question doesn't apply here (web, or an OS without the gate).
   const [exactAlarms, setExactAlarms] = useState<boolean | null>(null);
   const [notifTestMsg, setNotifTestMsg] = useState('');
+  // L7: which async action is in flight, so its button can show it (and block
+  // a second press) rather than looking inert while the OS thinks.
+  const [busy, setBusy] = useState<'notif' | 'ics' | 'csv' | 'backup' | null>(null);
   const [renaming, setRenaming] = useState<{ name: string; value: string } | null>(null);
   const tags = collectTags(gtdTasks);
   const overdueNow = overdueCount(gtdTasks, todayKey());
@@ -90,6 +100,11 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
   // app unless you can actually send one and see what the OS does with it.
   const sendTestNotification = async () => {
     if (!Capacitor.isNativePlatform()) { setNotifTestMsg(t('settings.notifTestWeb')); return; }
+    setBusy('notif');
+    try { await sendTestNotificationInner(); } finally { setBusy(null); }
+  };
+
+  const sendTestNotificationInner = async () => {
     if (!(await ensureNotifPermission())) { setNotifTestMsg(t('settings.notifTestBlocked')); return; }
     try {
       await LocalNotifications.schedule({
@@ -110,6 +125,7 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    setBusy('ics');
     try {
       const events = parseIcs(await file.text());
       if (!events.length) { setImportMsg(t('settings.importIcsEmpty')); return; }
@@ -130,9 +146,11 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
           ...(event.startTime ? {} : { allDay: true }),
         };
       }));
-      setImportMsg(t('settings.importedEvents', { n: events.length }));
+      setImportMsg(t('settings.importedEvents', { n: events.length })); setImportDetail('');
     } catch {
       setImportMsg(t('settings.importIcsEmpty'));
+    } finally {
+      setBusy(null);
     }
   };
 
@@ -140,21 +158,24 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    setBusy('csv');
     try {
       const text = await file.text();
       const items = tasksFromCsv(text);
       if (!items || items.length === 0) { setImportMsg(t('settings.importErr')); return; }
       store.importTasks(toGTDTasks(items));
-      setImportMsg(t('settings.importedN', { n: items.length }));
+      setImportMsg(t('settings.importedN', { n: items.length })); setImportDetail('');
     } catch {
       setImportMsg(t('settings.importErr'));
+    } finally {
+      setBusy(null);
     }
   };
 
   const exportBackup = () => {
     try {
       downloadBackup(store as unknown as Record<string, unknown>);
-      setImportMsg(t('settings.backupSaved'));
+      setImportMsg(t('settings.backupSaved')); setImportDetail('');
     } catch {
       setImportMsg(t('settings.backupErr'));
     }
@@ -178,6 +199,7 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
     } catch (error) {
       setPendingBackup(null);
       setImportMsg(backupImportErrorMessage(error, t));
+      setImportDetail(backupImportErrorDetail(error));
     }
   };
 
@@ -187,7 +209,7 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
     // Repair the former task.sessionId-only link immediately after the one restore.
     useStore.getState().syncScheduledSessions();
     setName(useStore.getState().userName);
-    setImportMsg(t('settings.backupRestored'));
+    setImportMsg(t('settings.backupRestored')); setImportDetail('');
     setPendingBackup(null);
   };
 
@@ -455,9 +477,9 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
         <div className="pt-1">
           <div className="text-[13px] text-[var(--text)] font-medium">{t('settings.notifTest')}</div>
           <div className="text-[11px] text-[var(--text-dim)] mb-2.5">{t('settings.notifTestSub')}</div>
-          <button onClick={sendTestNotification}
-            className="hit h-10 px-4 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-[12px] font-bold text-[var(--text)] flex items-center gap-1.5">
-            <Bell className="w-4 h-4" />{t('settings.notifTest')}
+          <button onClick={sendTestNotification} disabled={busy === 'notif'} aria-busy={busy === 'notif'}
+            className="hit h-10 px-4 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-[12px] font-bold text-[var(--text)] flex items-center gap-1.5 disabled:opacity-50">
+            {busy === 'notif' ? <Spinner /> : <Bell className="w-4 h-4" />}{t('settings.notifTest')}
           </button>
           {notifTestMsg && <div className="text-[12px] text-[var(--text-dim)] mt-2">{notifTestMsg}</div>}
         </div>
@@ -737,17 +759,27 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
         <div className="my-4 h-px bg-[var(--border)]" />
         <p className="text-[12px] text-[var(--text-dim)] leading-relaxed mb-3">{t('settings.importIcsSub')}</p>
         <input ref={icsRef} type="file" accept=".ics,text/calendar" className="hidden" onChange={onIcsFile} />
-        <button onClick={() => icsRef.current?.click()}
-          className="w-full h-10 rounded-xl bg-[var(--primary)]/10 border border-[var(--primary)]/25 text-[12px] font-bold text-[var(--primary)] flex items-center justify-center gap-1.5">
-          <Upload className="w-4 h-4" />{t('settings.importIcs')}
+        <button onClick={() => icsRef.current?.click()} disabled={busy === 'ics'} aria-busy={busy === 'ics'}
+          className="w-full h-10 rounded-xl bg-[var(--primary)]/10 border border-[var(--primary)]/25 text-[12px] font-bold text-[var(--primary)] flex items-center justify-center gap-1.5 disabled:opacity-50">
+          {busy === 'ics' ? <Spinner /> : <Upload className="w-4 h-4" />}{t('settings.importIcs')}
         </button>
 
         <div className="my-4 h-px bg-[var(--border)]" />
         <p className="text-[12px] text-[var(--text-dim)] leading-relaxed mb-3">{t('settings.importSub')}</p>
         <div className="grid grid-cols-1 gap-2">
           <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden" onChange={onImportFile} />
-          <button onClick={() => fileRef.current?.click()} className="h-10 rounded-xl bg-[var(--primary)]/10 border border-[var(--primary)]/25 text-[12px] font-bold text-[var(--primary)] flex items-center justify-center gap-1.5"><Download className="w-4 h-4" />{t('settings.importCsv')}</button>
-          {importMsg && <div className="text-[12px] text-center py-1 font-medium text-[var(--text)]">{importMsg}</div>}
+          <button onClick={() => fileRef.current?.click()} disabled={busy === 'csv'} aria-busy={busy === 'csv'} className="h-10 rounded-xl bg-[var(--primary)]/10 border border-[var(--primary)]/25 text-[12px] font-bold text-[var(--primary)] flex items-center justify-center gap-1.5 disabled:opacity-50">{busy === 'csv' ? <Spinner /> : <Download className="w-4 h-4" />}{t('settings.importCsv')}</button>
+          {importMsg && (
+            <div className="text-[12px] text-center py-1 font-medium text-[var(--text)]">
+              {importMsg}
+              {importDetail && (
+                <details className="mt-1 text-[11px] font-normal text-[var(--text-dim)]">
+                  <summary className="cursor-pointer">{t('common.details')}</summary>
+                  <code className="mono block mt-1 break-all">{importDetail}</code>
+                </details>
+              )}
+            </div>
+          )}
           <button onClick={confirmReset} className="h-10 rounded-xl bg-red-500/10 border border-red-500/30 text-[12px] font-bold text-red-400 flex items-center justify-center gap-1.5"><Trash2 className="w-4 h-4" />{t('settings.reset')}</button>
         </div>
       </div>

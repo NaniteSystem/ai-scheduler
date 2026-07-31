@@ -5,6 +5,7 @@ import { useStore, habitDueOn, habitStreak, dailyCompletion, goalInsight, goalPr
 import { useT, useDateLocale } from './i18n';
 import { useEffectiveTheme } from './hooks/useEffectiveTheme';
 import { useAppearance } from './hooks/useAppearance';
+import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { initReminderActionListener, syncReminders } from './utils/notifications';
 import { syncWidget } from './utils/widget';
 import { initTimerActionListener } from './utils/timerNotifications';
@@ -18,7 +19,7 @@ import { startVoice, voiceAvailable, voiceErrorCode, type VoiceErrorCode, type V
 import { format, addDays, startOfWeek, isSameDay, parseISO } from 'date-fns';
 import { CATEGORY_META } from './types';
 import type { Session, GTDTask, AppView } from './types';
-import { Calendar,Target,Clock,Plus,CheckCircle2,Circle,X,ChevronRight,ChevronLeft,Sparkles,AlertCircle,MapPin,Link as LinkIcon,Bell,RotateCcw,Repeat2,Edit2,Home as HomeIcon,User as UserIcon,Inbox,Archive,Flame,Timer,Wand2,Search as SearchIcon,Mic,Settings as SettingsIcon,LayoutGrid,BarChart3,Folder } from 'lucide-react';
+import { Calendar,Target,Clock,Plus,CheckCircle2,Circle,X,ChevronRight,ChevronLeft,Sparkles,AlertCircle,MapPin,Link as LinkIcon,Bell,RotateCcw,Repeat2,Edit2,Home as HomeIcon,User as UserIcon,Inbox,Archive,Flame,Timer,Wand2,Search as SearchIcon,Mic,Settings as SettingsIcon,LayoutGrid,BarChart3,Folder,Wifi,WifiOff } from 'lucide-react';
 import { EnergyChart } from './components/EnergyChart';
 import { NebullaMark } from './components/BrandLogo';
 import { ConfirmModal } from './components/ui/ConfirmModal';
@@ -47,9 +48,21 @@ const IntroCourse = lazy(() => import('./components/IntroCourse').then(module =>
 const GoalCreateWizard = lazy(() => import('./components/GoalCreateWizard').then(module => ({ default: module.GoalCreateWizard })));
 const ProjectsView = lazy(() => import('./components/ProjectsView').then(module => ({ default: module.ProjectsView })));
 
+/** L6 — a shape of the screen that is coming, rather than the word "loading":
+ *  the layout stops jumping when the real content arrives. */
 function ViewLoading(){
   const t = useT();
-  return <div className="flex-1 grid place-items-center bg-[var(--bg)] text-[var(--text-dim)] text-[13px]">{t('common.loading')}</div>;
+  return (
+    <div className="flex-1 bg-[var(--bg)] px-4 md:px-8 py-6 max-w-5xl mx-auto w-full" role="status" aria-busy="true" aria-label={t('common.loading')}>
+      <div className="skeleton h-7 w-44 rounded-xl mb-6"/>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-6">
+        {[0,1,2,3].map(i=><div key={i} className="skeleton h-16 rounded-2xl"/>)}
+      </div>
+      <div className="space-y-3">
+        {[0,1,2,3,4].map(i=><div key={i} className="skeleton h-16 rounded-[18px]"/>)}
+      </div>
+    </div>
+  );
 }
 
 /* ─── SVG Progress Ring ─── */
@@ -195,6 +208,7 @@ export default function App(){
   const{goals,sessions,gtdTasks,projects,habits,activeView,weekOffset,userName,onboarded,introCourseCompleted,schedulePrefs}=store;
   const theme=useEffectiveTheme();
   useAppearance(theme);
+  const connection=useOnlineStatus();
   useEffect(()=>{
     document.documentElement.lang=store.lang;
     document.documentElement.style.colorScheme=theme;
@@ -896,6 +910,30 @@ export default function App(){
 
       {/* ═══════════════════ GLOBAL SEARCH ═══════════════════ */}
       <SearchOverlay open={searchOpen} onClose={()=>setSearchOpen(false)}/>
+
+      {/* ═══ CONNECTION ═══
+          Everything except AI works offline, so this explains rather than
+          alarms — and it confirms the recovery instead of just disappearing. */}
+      <AnimatePresence>
+        {connection!=='online'&&(
+          /* One element whose contents change, not one per state: keying on the
+             state makes AnimatePresence animate the old banner out while the new
+             one animates in, and both are absolutely positioned in the same
+             place — they overlap for the length of the transition. */
+          <motion.div key="connection" role="status" initial={{opacity:0,y:-12}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-12}} transition={{duration:0.2}}
+            className="absolute inset-x-0 z-[59] px-4 pointer-events-none flex justify-center" style={{top:'calc(env(safe-area-inset-top) + 8px)'}}>
+            <div className={`glass pointer-events-auto rounded-2xl border px-4 py-2.5 max-w-[460px] w-full ${connection==='offline'?'border-amber-500/40 bg-amber-500/10':'border-emerald-500/40 bg-emerald-500/10'}`} style={{boxShadow:'var(--shadow-md)'}}>
+              <div className="flex items-center gap-2.5">
+                {connection==='offline'?<WifiOff className="w-4 h-4 text-amber-400 shrink-0"/>:<Wifi className="w-4 h-4 text-emerald-400 shrink-0"/>}
+                <div className="min-w-0">
+                  <div className="text-[13px] font-bold text-[var(--text)]">{t(connection==='offline'?'net.offlineTitle':'net.restoredTitle')}</div>
+                  {connection==='offline'&&<p className="text-[12px] text-[var(--text-dim)] leading-relaxed mt-0.5">{t('net.offlineMsg')}</p>}
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* ═══ STORAGE FAILURE ═══
           Persistence stopped working. Everything still looks normal on screen,

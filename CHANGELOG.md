@@ -7,6 +7,21 @@ This project uses Semantic Versioning (`MAJOR.MINOR.PATCH`). A version is raised
 Audit follow-up (`docs/FEATURE-AUDIT-2026-07-26.md`): critical defects, then the
 recurrence rework.
 
+### Screen states and errors
+
+- An offline banner that explains rather than alarms — everything except AI works
+  without a network — and confirms the recovery instead of vanishing silently.
+- Lazy screens fall back to a skeleton of the layout that is coming, not the word
+  "loading", so nothing jumps when the real content arrives.
+- Buttons that wait on I/O say so and refuse a second press.
+- Failed AI requests retry with exponential backoff and jitter, but only when the
+  failure is worth retrying: a rejected request is not repeated verbatim.
+- Error messages keep their plain wording and put the technical code behind a
+  "Details" disclosure, so a bug report can carry it without the message reading
+  like a stack trace.
+- A project with no tasks yet and a project whose tasks are all done are no longer
+  the same empty box; the first offers a way to start.
+
 ### Appearance and formats
 
 - AMOLED black for the dark theme, six accent colours, four text sizes, and a
