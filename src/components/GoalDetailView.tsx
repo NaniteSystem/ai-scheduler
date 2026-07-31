@@ -14,6 +14,7 @@ import { useT, useDateLocale, useLang } from '../i18n';
 import { lt } from '../utils/localized';
 import { createId } from '../domain/id';
 import { SelectMenu } from './ui/SelectMenu';
+import { formatFullDate } from '../utils/formats';
 
 function Ring({ pct, size = 80, stroke = 5, color = '#22c55e', bg = 'var(--border)', children }: {
   pct: number; size?: number; stroke?: number; color?: string; bg?: string; children?: React.ReactNode;
@@ -258,7 +259,7 @@ export function GoalDetailView({ goal, onBack }: { goal: Goal; onBack: () => voi
             </div>
             <div className="min-w-0">
               <div className={`text-[13px] font-bold ${goal.outcome === 'success' ? 'text-emerald-300' : 'text-red-300'}`}>{goal.outcome === 'success' ? tr('gd.achieved') : tr('gd.endedNoSuccess')}</div>
-              <div className="text-[11px] text-[var(--text-dim)]">{tr('gd.completedOn', { d: goal.completedAt ? format(parseISO(goal.completedAt), 'd MMM yyyy', { locale }) : '' })}</div>
+              <div className="text-[11px] text-[var(--text-dim)]">{tr('gd.completedOn', { d: goal.completedAt ? formatFullDate(parseISO(goal.completedAt), locale) : '' })}</div>
             </div>
           </div>
         ) : readyToComplete ? (
@@ -390,7 +391,7 @@ export function GoalDetailView({ goal, onBack }: { goal: Goal; onBack: () => voi
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="text-[13px] font-medium text-[var(--text)] truncate">{s.title}</div>
-                        <div className="text-[10px] text-[var(--text-dim)] mono">{s.date ? `${format(new Date(s.date), 'MMM d, yyyy', { locale })} · ` : ''}{s.durationMinutes}m</div>
+                        <div className="text-[10px] text-[var(--text-dim)] mono">{s.date ? `${formatFullDate(new Date(s.date), locale)} · ` : ''}{s.durationMinutes}m</div>
                       </div>
                       {s.progressLog && (
                         <div className="text-right shrink-0">

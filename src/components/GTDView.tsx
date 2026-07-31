@@ -22,7 +22,8 @@ import {
 import { addDays, format, isToday, isTomorrow, parseISO } from 'date-fns';
 import { createId } from '../domain/id';
 import { fmtDur } from '../utils/duration';
-import { formatClock } from '../utils/time';
+import { formatTime } from '../utils/formats';
+import { todayKey } from '../utils/today';
 import { hasTodayFocus } from '../domain/taskFocus';
 import { REMINDER_OFFSETS } from '../domain/reminders';
 import { matchTask, parseSearchQuery } from '../domain/searchQuery';
@@ -70,12 +71,15 @@ const STATUS_CONFIG: Record<GTDStatus | string, { label: string; icon: any; colo
 };
 
 // ─── Due-date helpers (date-only strings; avoids isPast() marking today as overdue) ──
-const todayStr = () => format(new Date(), 'yyyy-MM-dd');
+const todayStr = () => todayKey();
 export const isOverdue = (t: GTDTask) => !!t.dueDate && t.dueDate < todayStr();
 const dueTodayOrOverdue = (t: GTDTask) => !!t.dueDate && t.dueDate <= todayStr();
 
 // ─── Task Card ───────────────────────────────────────────────────────────────
-function TaskCard({ task, compact = false, selecting = false, selected = false, onSelect }: { task: GTDTask; compact?: boolean; selecting?: boolean; selected?: boolean; onSelect?: () => void }) {
+function TaskCard({ task, compact: forceCompact = false, selecting = false, selected = false, onSelect }: { task: GTDTask; compact?: boolean; selecting?: boolean; selected?: boolean; onSelect?: () => void }) {
+  // M8: the compact rendering already existed for the "recently completed"
+  // strip; the density setting now chooses it for the whole list as well.
+  const compact = forceCompact || useStore(s => s.uiPrefs.density) === 'compact';
   const tr = useT();
   const locale = useDateLocale();
   const { processTask, deleteTask, toggleTodayFocus, openEditTask, openTimerLauncher, setDoingTask, scheduleFromTask, lang, projects, tagMeta, gtdTasks: allTasks } = useStore();
@@ -94,7 +98,7 @@ function TaskCard({ task, compact = false, selecting = false, selected = false, 
   const isTomorrowDue = task.dueDate && isTomorrow(parseISO(task.dueDate));
   const isFocusedToday = hasTodayFocus(task);
   const cardRule = taskRule(task);
-  const cardToday = format(new Date(), 'yyyy-MM-dd');
+  const cardToday = todayKey();
   const cardDeadline = deadlineState(task, cardToday);
   const cardDeferred = isDeferred(task, cardToday);
   const nextRepeat = cardRule ? nextDueDate(task.dueDate || task.scheduledDate || task.createdAt.slice(0, 10), cardRule) : null;
@@ -360,7 +364,7 @@ function TaskCard({ task, compact = false, selecting = false, selected = false, 
             {/* Reminder */}
             {task.remindAt && (
               <span className="flex items-center gap-1 text-[10px] text-sky-400">
-                <Bell className="w-3 h-3" />{format(parseISO(task.remindAt), 'MMM d', { locale })}, {formatClock(parseISO(task.remindAt).getHours() * 60 + parseISO(task.remindAt).getMinutes(), lang)}
+                <Bell className="w-3 h-3" />{format(parseISO(task.remindAt), 'MMM d', { locale })}, {formatTime(parseISO(task.remindAt).getHours() * 60 + parseISO(task.remindAt).getMinutes())}
               </span>
             )}
             {/* Tags — coloured when the tag has an entry in the registry (E12) */}
@@ -1361,7 +1365,7 @@ export function GTDView({ onBack }: { onBack?: () => void }) {
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const triageTask = rawTasks[0];
   const otherStatuses: GTDStatus[] = ['someday-maybe'];
-  const todayDate = format(new Date(), 'yyyy-MM-dd');
+  const todayDate = todayKey();
   const upcomingEnd = format(addDays(new Date(), 7), 'yyyy-MM-dd');
   // A15: a task that becomes actionable inside the window belongs in the
   // look-ahead list even without a due date — its start date is its date.

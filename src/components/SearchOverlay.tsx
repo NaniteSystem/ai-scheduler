@@ -5,6 +5,7 @@ import { useStore } from '../store';
 import { useT, useDateLocale } from '../i18n';
 import { useBackClose } from '../hooks/useHardwareBack';
 import { highlightRanges, matchTask, parseSearchQuery, queryIsEmpty } from '../domain/searchQuery';
+import { formatFullDate } from '../utils/formats';
 
 /** Wrap the parts of `text` that matched the query in a highlight (F6). */
 function Highlighted({ text, terms }: { text: string; terms: string[] }) {
@@ -155,7 +156,7 @@ export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () =>
                   () => go(() => st().setActiveView('habits')))))}
               {results.sessions.length > 0 && section(t('search.sessions'), results.sessions.map(s =>
                 row(s.id, <Clock className="w-4 h-4 text-[var(--primary)]" />, s.title,
-                  s.date ? format(parseISO(s.date), 'd MMM yyyy', { locale }) : undefined,
+                  s.date ? formatFullDate(parseISO(s.date), locale) : undefined,
                   () => go(() => st().openSessionModal(s.id)))))}
             </div>
           )}

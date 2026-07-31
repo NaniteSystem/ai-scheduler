@@ -1,6 +1,7 @@
 import { APP_VERSION } from '../version.ts';
 import { CURRENT_STORE_VERSION, migratePersistedState } from './persistence.ts';
 import { migrateLegacyProjects, normalizeProject } from '../domain/projects.ts';
+import { normalizeUiPrefs } from '../domain/uiPrefs.ts';
 
 const FORMAT = 'nebulla.backup';
 const SCHEMA_VERSION = 1;
@@ -8,7 +9,7 @@ const MIN_RECOVERY_STORE_VERSION = 2;
 
 export const DURABLE_KEYS = [
   'goals', 'sessions', 'gtdTasks', 'projects', 'habits', 'habitGroups', 'reflections', 'metricDefs',
-  'habitRemindersEnabled', 'notifPrefs', 'theme', 'userName',
+  'habitRemindersEnabled', 'notifPrefs', 'theme', 'uiPrefs', 'userName',
   'userProfile', 'onboarded', 'introCourseCompleted', 'aiDisclaimerAcceptedAt',
   'lang', 'schedulePrefs', 'generatedPlan', 'weekOffset',
   'focusTimer',
@@ -629,6 +630,9 @@ export function restoreBackupState(state: Record<string, unknown>, data: BackupD
       : state.aiDisclaimerAcceptedAt,
     lang: data.lang === 'en' || data.lang === 'ru' || data.lang === 'ja' ? data.lang : state.lang,
     theme: data.theme === 'light' || data.theme === 'dark' || data.theme === 'system' ? data.theme : state.theme,
+    // Presentation only, and self-repairing: a partial or damaged block from an
+    // older export yields defaults rather than blocking the whole restore.
+    uiPrefs: hasOwn(data, 'uiPrefs') ? normalizeUiPrefs(data.uiPrefs) : state.uiPrefs,
     habitRemindersEnabled: typeof data.habitRemindersEnabled === 'boolean' ? data.habitRemindersEnabled : state.habitRemindersEnabled,
     notifPrefs: isRecord(data.notifPrefs) ? { ...currentNotifPrefs, ...data.notifPrefs } : state.notifPrefs,
     generatedPlan: hasOwn(data, 'generatedPlan') && (data.generatedPlan === null || isRecord(data.generatedPlan))
@@ -693,7 +697,7 @@ export function buildBackupPreview(state: Record<string, unknown>, data: BackupD
     };
   }
 
-  if (hasAnyOwn(data, ['schedulePrefs', 'theme', 'lang', 'weekOffset'])) {
+  if (hasAnyOwn(data, ['schedulePrefs', 'theme', 'uiPrefs', 'lang', 'weekOffset'])) {
     preview.preferences = { action: 'update' };
   }
   if (hasAnyOwn(data, ['notifPrefs', 'habitRemindersEnabled'])) {

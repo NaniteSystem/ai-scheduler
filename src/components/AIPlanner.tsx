@@ -2,12 +2,12 @@ import { useState } from 'react';
 import { useStore } from '../store';
 import { isRecurring } from '../domain/taskTransitions';
 import { isOpen } from '../domain/taskStatus';
-import { useT, useDateLocale, useLang } from '../i18n';
+import { useT, useDateLocale } from '../i18n';
 import type { PlanHorizon, PlanOptions, PlanIntensity, GeneratedDay, GeneratedBlock } from '../types';
 import { format, parseISO, differenceInCalendarWeeks } from 'date-fns';
 import { aiConfigured } from '../scheduler';
 import { lbLabel } from './AIScheduler';
-import { formatClock } from '../utils/time';
+import { formatTime } from '../utils/formats';
 import {
   Wand2, Sparkles, Target, Flame, Repeat2, CheckSquare, Calendar,
   Check, X, RotateCcw, ChevronDown, CalendarRange, Info, WifiOff, AlertTriangle,
@@ -19,7 +19,6 @@ const HORIZONS: PlanHorizon[] = ['1w', '2w', '3w', '4w'];
 
 export function AIPlanner() {
   const t = useT();
-  const lang = useLang();
   const locale = useDateLocale();
   const store = useStore();
   const { generatedPlan, isPlanning, planningError, goals, habits, gtdTasks,
@@ -206,7 +205,7 @@ export function AIPlanner() {
                       {t('planner.weekN', { n: wi + 1 })} · {format(parseISO(wk[0].date), 'MMM d', { locale })} – {format(parseISO(wk[wk.length - 1].date), 'MMM d', { locale })}
                     </div>
                     <div className="space-y-2">
-                      {wk.map(day => <DayRow key={day.date} day={day} open={drill === day.date} onToggle={() => setDrill(drill === day.date ? null : day.date)} locale={locale} lang={lang} t={t} store={store} />)}
+                      {wk.map(day => <DayRow key={day.date} day={day} open={drill === day.date} onToggle={() => setDrill(drill === day.date ? null : day.date)} locale={locale} t={t} store={store} />)}
                     </div>
                   </div>
                 ))}
@@ -227,7 +226,7 @@ export function AIPlanner() {
 }
 
 // One day: compact chip row that expands into a per-block timeline.
-function DayRow({ day, open, onToggle, locale, lang, t, store }: { day: GeneratedDay; open: boolean; onToggle: () => void; locale: any; lang: 'en'|'ru'|'ja'; t: any; store: any }) {
+function DayRow({ day, open, onToggle, locale, t, store }: { day: GeneratedDay; open: boolean; onToggle: () => void; locale: any; t: any; store: any }) {
   const editable = day.blocks.filter(b => !b.locked);
   const accepted = editable.filter(b => b.status === 'accepted').length;
   const date = parseISO(day.date);
@@ -251,21 +250,21 @@ function DayRow({ day, open, onToggle, locale, lang, t, store }: { day: Generate
 
       {open && (
         <div className="border-t border-[var(--border)] p-3 space-y-1.5">
-          {day.blocks.map(b => <BlockRow key={b.id} block={b} date={day.date} lang={lang} t={t} store={store} />)}
+          {day.blocks.map(b => <BlockRow key={b.id} block={b} date={day.date} t={t} store={store} />)}
         </div>
       )}
     </div>
   );
 }
 
-function BlockRow({ block, date, lang, t, store }: { block: GeneratedBlock; date: string; lang: 'en'|'ru'|'ja'; t: any; store: any }) {
+function BlockRow({ block, date, t, store }: { block: GeneratedBlock; date: string; t: any; store: any }) {
   const rejected = block.status === 'rejected';
   const accepted = block.status === 'accepted';
   const reason = block.reasoning?.startsWith('plan.r.') ? t(block.reasoning) : block.reasoning;
   const title = block.sourceKind === 'life' ? lbLabel(block.sourceId, block.title, t) : block.title;
   return (
     <div className={`group flex items-center gap-2.5 rounded-xl border px-2.5 py-2 transition-all ${rejected ? 'opacity-40' : ''}`} style={{ borderColor: accepted ? `${block.color}55` : 'var(--border)', background: accepted ? `${block.color}0c` : 'var(--surface-2)' }}>
-      <div className="w-14 shrink-0 text-[10px] text-[var(--text-dim)] mono leading-tight">{formatClock(block.startMinutes, lang)}<br />{fmtDur(block.durationMinutes)}</div>
+      <div className="w-14 shrink-0 text-[10px] text-[var(--text-dim)] mono leading-tight">{formatTime(block.startMinutes)}<br />{fmtDur(block.durationMinutes)}</div>
       <span className="text-base shrink-0">{block.emoji}</span>
       <div className="min-w-0 flex-1">
         <div className="text-[12px] font-semibold text-[var(--text)] truncate">{title}</div>

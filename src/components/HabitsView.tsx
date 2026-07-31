@@ -8,6 +8,7 @@ import { TimePicker } from './ui/TimePicker';
 import { format, addDays } from 'date-fns';
 import { Plus, Check, X, Moon, Flame, Repeat, Edit2, Trash2, RotateCcw, Target, BarChart3, Trophy, Award, LayoutGrid, ChevronLeft, FolderOpen } from 'lucide-react';
 import { createId } from '../domain/id';
+import { todayKey } from '../utils/today';
 
 type TplHabit = { key: string; emoji: string; color: string; anchor: HabitAnchor; recurrence: HabitRecurrence; targetCount: number; unitKey?: string };
 const TEMPLATES: { id: string; emoji: string; habits: TplHabit[] }[] = [
@@ -51,7 +52,7 @@ export function HabitsView({ onBack }: { onBack?: () => void }) {
   const [selectedGroupId, setSelectedGroupId] = useState('all');
   const [tab, setTab] = useState<'today' | 'stats'>('today');
 
-  const today = format(new Date(), 'yyyy-MM-dd');
+  const today = todayKey();
   const activeAll = habits.filter(h => !h.archived);
   const selectedGroup = selectedGroupId === 'all' || selectedGroupId === 'ungrouped' || habitGroups.some(group => group.id === selectedGroupId)
     ? selectedGroupId

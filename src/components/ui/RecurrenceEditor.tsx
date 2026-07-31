@@ -4,6 +4,7 @@ import { useT, useDateLocale, useLang } from '../../i18n';
 import type { RecurrenceFreq, RecurrenceRule } from '../../types';
 import { describeRule, normalizeRule, occurrences, parseKey } from '../../domain/recurrenceRule';
 import { SelectMenu } from './SelectMenu';
+import { formatFullDate } from '../../utils/formats';
 
 type Tr = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -40,7 +41,7 @@ export function formatRule(rule: RecurrenceRule, t: Tr, locale: Locale): string 
 
   let text = t(parts.key, vars);
   if (parts.untilDate) {
-    text = t('rrule.untilSuffix', { rule: text, date: format(parseKey(parts.untilDate), 'd MMM yyyy', { locale }) });
+    text = t('rrule.untilSuffix', { rule: text, date: formatFullDate(parseKey(parts.untilDate), locale) });
   } else if (parts.count) {
     text = t('rrule.countSuffix', { rule: text, n: parts.count });
   }

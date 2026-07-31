@@ -109,7 +109,10 @@ const state = {
   reflections: { '2026-07-12': { date: '2026-07-12', mood: 4, note: 'Good', metrics: { sleep: 8 } } },
   metricDefs: [{ id: 'sleep', name: 'Sleep', unit: 'hours' }], habitRemindersEnabled: false,
   notifPrefs: { sessions: false, tasks: true, quietEnabled: true, quietStart: '21:00', quietEnd: '07:00' },
-  theme: 'system', userName: 'A',
+  theme: 'system',
+  uiPrefs: { amoled: true, accent: 'ocean', fontScale: 1.15, density: 'compact', reduceMotion: true,
+    haptics: false, clock: '24h', dateFormat: 'ymd', startView: 'calendar', dayStartHour: 4 },
+  userName: 'A',
   userProfile: { focus: ['career'], struggles: ['time'], sleep: 'good', age: '30', source: 'friend' },
   onboarded: true,
   introCourseCompleted: true, aiDisclaimerAcceptedAt: '2026-07-01T00:00:00.000Z',
@@ -138,6 +141,20 @@ currentState.generatedPlan = { id: 'old-plan' };
 currentState.focusTimer = null;
 const restored = restoreBackupState(currentState, parsed);
 for (const key of DURABLE_KEYS) assert.deepEqual(restored[key], parsed[key], `restores durable key ${key}`);
+
+// Appearance is presentation only: a damaged block yields defaults instead of
+// blocking a restore that carries the user's actual data.
+{
+  const salvaged = restoreBackupState(
+    { ...currentState, uiPrefs: undefined },
+    { gtdTasks: [validTask], uiPrefs: { fontScale: 'huge', accent: 'chartreuse', dayStartHour: 99 } } as never,
+  );
+  assert.deepEqual(salvaged.uiPrefs, {
+    amoled: false, accent: 'default', fontScale: 1, density: 'comfortable', reduceMotion: false,
+    haptics: true, clock: 'auto', dateFormat: 'auto', startView: 'home', dayStartHour: 0,
+  });
+  assert.equal((salvaged.gtdTasks as unknown[]).length, 1, 'the real data still came through');
+}
 
 assert.equal((parsed.sessions as { goalId: string; taskId?: string }[])[0].goalId, 'g1');
 assert.equal((parsed.sessions as { taskId?: string }[])[0].taskId, 't1');

@@ -14,7 +14,7 @@ import {
   RotateCcw,
   X,
 } from 'lucide-react';
-import { localDateKey } from '../domain/date';
+import { todayKey } from '../utils/today';
 import { deriveProjectHealth } from '../domain/projects';
 import { isCompleted, isOpen } from '../domain/taskStatus';
 import { useDateLocale, useT } from '../i18n';
@@ -65,7 +65,7 @@ export function ProjectsView({ onBack }: { onBack: () => void }) {
   const [editError, setEditError] = useState('');
   const active = projects.filter(project => WORK_VISIBLE_STATUSES.has(project.status));
   const archived = projects.filter(project => project.status === 'archived' || project.status === 'completed' || project.status === 'canceled');
-  const today = localDateKey();
+  const today = todayKey();
 
   const hasDuplicateTitle = (value: string, exceptId?: string) => projects.some(project => (
     project.id !== exceptId && project.title.toLocaleLowerCase() === value.toLocaleLowerCase()

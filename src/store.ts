@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { addDays, parseISO, format, isWeekend, differenceInCalendarDays } from 'date-fns';
-import type { Goal, Session, GTDTask, GTDStatus, Priority, TaskContext, SchedulePrefs, LifeBlock, Habit, HabitGroup, HabitStatus, ReflectionEntry, MetricDef, FocusTimer, GeneratedPlan, PlanHorizon, PlanOptions, FixedCommitment, Milestone, AppView, Project, TagMeta } from './types';
+import type { Goal, Session, GTDTask, GTDStatus, Priority, TaskContext, SchedulePrefs, UiPrefs, LifeBlock, Habit, HabitGroup, HabitStatus, ReflectionEntry, MetricDef, FocusTimer, GeneratedPlan, PlanHorizon, PlanOptions, FixedCommitment, Milestone, AppView, Project, TagMeta } from './types';
 import { getProvider, horizonRange } from './scheduler';
 import { hapticSuccess, hapticTick } from './utils/haptics';
 import { createId } from './domain/id';
@@ -14,7 +14,7 @@ import { emptyTrash, purgeExpiredTrash, purgeTask } from './domain/trash';
 import { skipOccurrence } from './domain/recurrenceRule';
 import { clampText, pruneDrafts, TITLE_MAX } from './domain/taskFields';
 import { rolloverOverdue } from './domain/dayPlan';
-import { localDateKey } from './domain/date';
+import { DEFAULT_UI_PREFS, dayKey } from './domain/uiPrefs';
 import { isFinished, isOpen } from './domain/taskStatus';
 import { removeTag as removeTagFromTasks, renameTag as renameTagOnTasks } from './domain/searchQuery';
 import {
@@ -338,6 +338,11 @@ interface S {
   notifPrefs: NotifPrefs;
   setNotifPrefs: (patch: Partial<NotifPrefs>) => void;
   theme: 'light' | 'dark' | 'system';
+  /** Appearance and formatting choices (section M). */
+  uiPrefs: UiPrefs;
+  setUiPref: <K extends keyof UiPrefs>(key: K, value: UiPrefs[K]) => void;
+  /** M24 — back to the shipped look, leaving the user's data alone. */
+  resetUiPrefs: () => void;
   setTheme: (t: 'light' | 'dark' | 'system') => void;
   userName: string;
   userProfile: { focus: string[]; struggles: string[]; sleep: string; age?: string; source?: string } | null;
@@ -586,6 +591,9 @@ export const useStore = create<S>()(persist((set) => ({
   }),
   theme: 'light',
   setTheme: (t) => set({ theme: t }),
+  uiPrefs: DEFAULT_UI_PREFS,
+  setUiPref: (key, value) => set((s) => ({ uiPrefs: { ...s.uiPrefs, [key]: value } })),
+  resetUiPrefs: () => set({ uiPrefs: DEFAULT_UI_PREFS }),
   userName: '',
   userProfile: null,
   setUserProfile: (p) => set({ userProfile: p }),
@@ -599,7 +607,14 @@ export const useStore = create<S>()(persist((set) => ({
   setPendingGoalId: (id) => set({ pendingGoalId: id }),
   lang: (typeof navigator !== 'undefined' && /^ru\b/i.test(navigator.language || '')) ? 'ru' : (typeof navigator !== 'undefined' && /^ja\b/i.test(navigator.language || '')) ? 'ja' : 'en',
   setLang: (l) => set({ lang: l }),
-  activeView: 'dashboard',
+  // M12: the screen the app opens on. 'home' is the shipped default.
+  activeView: (() => {
+    try {
+      const raw = localStorage.getItem('ai-scheduler-store');
+      const view = raw ? JSON.parse(raw)?.state?.uiPrefs?.startView : null;
+      return view === 'calendar' ? 'week' : view === 'manage' ? 'manager' : 'dashboard';
+    } catch { return 'dashboard'; }
+  })() as AppView,
   gtdFilter: 'inbox',
   activeContext: 'all',
   activePriority: 'all',
@@ -990,7 +1005,7 @@ export const useStore = create<S>()(persist((set) => ({
   setAutoRolloverOverdue: (on) => set({ autoRolloverOverdue: on }),
   rolloverOverdueTasks: () => set((s) => {
     if (!s.autoRolloverOverdue) return {};
-    const gtdTasks = rolloverOverdue(s.gtdTasks, localDateKey());
+    const gtdTasks = rolloverOverdue(s.gtdTasks, dayKey(new Date(), s.uiPrefs.dayStartHour));
     return gtdTasks === s.gtdTasks ? {} : { gtdTasks };
   }),
   tagMeta: [],
@@ -1108,7 +1123,7 @@ export const useStore = create<S>()(persist((set) => ({
       return { ...next, focusTimer: null };
     }
     if (ft.linkType === 'habit' && ft.linkId) {
-      const date = format(new Date(), 'yyyy-MM-dd');
+      const date = dayKey(new Date(), s.uiPrefs.dayStartHour);
       return { habits: s.habits.map((h) => h.id === ft.linkId ? { ...h, log: { ...h.log, [date]: { status: 'done', count: h.targetCount } } } : h), focusTimer: null };
     }
     return { focusTimer: null };
@@ -1292,6 +1307,7 @@ export const useStore = create<S>()(persist((set) => ({
     habitRemindersEnabled: s.habitRemindersEnabled,
     notifPrefs: s.notifPrefs,
     theme: s.theme,
+    uiPrefs: s.uiPrefs,
     userName: s.userName,
     userProfile: s.userProfile,
     onboarded: s.onboarded,

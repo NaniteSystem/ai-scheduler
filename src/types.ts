@@ -7,6 +7,36 @@ export type AppView =
   | 'dashboard' | 'goals' | 'projects' | 'week' | 'inbox' | 'habits' | 'progress' | 'manager' | 'statistics'
   | 'architect' | 'planner' | 'archive' | 'settings';
 
+/**
+ * Look-and-feel and formatting choices (section M).
+ *
+ * Everything here is presentation only: nothing in this object changes what the
+ * data means, so a bad value can never corrupt a task or a session.
+ */
+export interface UiPrefs {
+  /** True black surfaces for OLED screens (M4). Only bites in the dark theme. */
+  amoled: boolean;
+  /** Accent colour key from ACCENTS, or 'default' (M6). */
+  accent: string;
+  /** Text scale multiplier: 0.9 / 1 / 1.15 / 1.3 (M7). */
+  fontScale: number;
+  /** List density (M8). */
+  density: 'comfortable' | 'compact';
+  /** Suppress animation beyond what the OS already asks for (M18). */
+  reduceMotion: boolean;
+  /** Vibration feedback on taps and completions (M17). */
+  haptics: boolean;
+  /** Clock format; 'auto' follows the interface language (M10). */
+  clock: 'auto' | '12h' | '24h';
+  /** Date order; 'auto' follows the interface language (M11). */
+  dateFormat: 'auto' | 'dmy' | 'mdy' | 'ymd';
+  /** Which screen the app opens on (M12). */
+  startView: 'home' | 'calendar' | 'manage';
+  /** Hour at which a new day begins, 0-6. A late-night session before this hour
+   *  still counts as the previous day (M13). */
+  dayStartHour: number;
+}
+
 export type SessionType = 'regular' | 'checkpoint' | 'catchup' | 'intensive';
 export type SessionStatus = 'planned' | 'confirmed' | 'done' | 'skipped';
 

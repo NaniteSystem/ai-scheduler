@@ -4,6 +4,7 @@ import { App as CapacitorApp } from '@capacitor/app';
 import { useStore, habitDueOn, habitStreak, dailyCompletion, goalInsight, goalProgressPct, goalStreak, milestoneReached } from './store';
 import { useT, useDateLocale } from './i18n';
 import { useEffectiveTheme } from './hooks/useEffectiveTheme';
+import { useAppearance } from './hooks/useAppearance';
 import { initReminderActionListener, syncReminders } from './utils/notifications';
 import { syncWidget } from './utils/widget';
 import { initTimerActionListener } from './utils/timerNotifications';
@@ -24,7 +25,8 @@ import { ConfirmModal } from './components/ui/ConfirmModal';
 import { SessionIcon } from './components/ui/IconPicker';
 import { Drawer } from './components/ui/Drawer';
 import { fmtHours, fmtDur } from './utils/duration';
-import { formatClock } from './utils/time';
+import { formatFullDate, formatTime } from './utils/formats';
+import { todayKey } from './utils/today';
 import { hasTodayFocus } from './domain/taskFocus';
 import { isOpen } from './domain/taskStatus';
 import { isRecurring, taskRule } from './domain/taskTransitions';
@@ -127,7 +129,7 @@ function HomeSessionRow({ s, index = 0 }: { s: Session; index?: number }) {
   const goal = store.goals.find(x => x.id === s.goalId);
   const color = s.color || goal?.color || '#22c55e';
   const emoji = goal?.emoji || '🗓️';
-  const fmtStart = (session: Session) => Number.isFinite(session.startHour) ? formatClock(session.startHour * 60 + (session.startMinute || 0), store.lang) : '';
+  const fmtStart = (session: Session) => Number.isFinite(session.startHour) ? formatTime(session.startHour * 60 + (session.startMinute || 0)) : '';
 
   useEffect(() => {
     return () => {
@@ -192,6 +194,7 @@ export default function App(){
   const store=useStore();
   const{goals,sessions,gtdTasks,projects,habits,activeView,weekOffset,userName,onboarded,introCourseCompleted,schedulePrefs}=store;
   const theme=useEffectiveTheme();
+  useAppearance(theme);
   useEffect(()=>{
     document.documentElement.lang=store.lang;
     document.documentElement.style.colorScheme=theme;
@@ -243,7 +246,7 @@ export default function App(){
   const[logFeeling,setLogFeeling]=useState<'bad'|'ok'|'good'|'great'>('good');
   const[logNotes,setLogNotes]=useState('');
   const[overviewChild,setOverviewChild]=useState(false);
-  const[homeDateStr,setHomeDateStr]=useState(()=>format(new Date(),'yyyy-MM-dd'));
+  const[homeDateStr,setHomeDateStr]=useState(()=>todayKey());
   const[profileName,setProfileName]=useState(userName||'');
   const[profileFocus,setProfileFocus]=useState((store.userProfile?.focus||[]).join(', '));
   const[profileStruggles,setProfileStruggles]=useState((store.userProfile?.struggles||[]).join(', '));
@@ -451,7 +454,7 @@ export default function App(){
   if(!introCourseCompleted) return <Suspense fallback={<ViewLoading/>}><IntroCourse/></Suspense>;
 
   return <Suspense fallback={<ViewLoading/>}><div
-    className={`${theme==='dark'?'theme-dark ':''}h-[100dvh] w-full max-w-full flex bg-[var(--bg)] text-[var(--text)] overflow-hidden`}
+    className={`${theme==='dark'?'theme-dark ':''}app-shell w-full max-w-full flex bg-[var(--bg)] text-[var(--text)] overflow-hidden`}
   >
 
     {/* ═══════════════════ MAIN ═══════════════════ */}
@@ -757,7 +760,7 @@ export default function App(){
             <span className="text-xl shrink-0 grayscale">{g.emoji}</span>
             <div className="flex-1 min-w-0">
               <div className="text-[14px] font-bold text-[var(--text)] truncate">{g.title}</div>
-              <div className="text-[10px] text-[var(--text-dim)]">{g.completedAt?format(new Date(g.completedAt),'d MMM yyyy',{locale}):''}</div>
+              <div className="text-[10px] text-[var(--text-dim)]">{g.completedAt?formatFullDate(new Date(g.completedAt),locale):''}</div>
             </div>
             {g.outcome==='success'
               ? <span className="text-[11px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-1 rounded-md shrink-0">{t('goals.outcomeSuccess')}</span>

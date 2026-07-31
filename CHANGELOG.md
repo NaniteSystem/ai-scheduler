@@ -7,6 +7,22 @@ This project uses Semantic Versioning (`MAJOR.MINOR.PATCH`). A version is raised
 Audit follow-up (`docs/FEATURE-AUDIT-2026-07-26.md`): critical defects, then the
 recurrence rework.
 
+### Appearance and formats
+
+- AMOLED black for the dark theme, six accent colours, four text sizes, and a
+  compact list density.
+- A "reduce motion" switch that no longer depends on the OS asking for it, and a
+  vibration switch that actually silences every buzz.
+- Time format (12/24h) and date format, each defaulting to the interface
+  language. The six places that showed a full date used to disagree with each
+  other; they now follow one setting.
+- A choice of which screen the app opens on.
+- A configurable hour for when a new day begins: with it set to 4am, anything
+  before 04:00 still belongs to the previous day, so working past midnight no
+  longer rolls the task list over underneath you.
+- Appearance settings can be reset on their own, without touching any data, and
+  they travel in the JSON backup.
+
 ### Planning: overdue, overlaps, free windows
 
 - Overdue tasks get their own heading in the day lists instead of sitting mixed

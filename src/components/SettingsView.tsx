@@ -7,7 +7,9 @@ import { checkExactAlarms, ensureNotifPermission, requestExactAlarms } from '../
 import { REMINDER_OFFSETS, SNOOZE_MINUTES } from '../domain/reminders';
 import { collectTags } from '../domain/searchQuery';
 import { overdueCount } from '../domain/dayPlan';
-import { localDateKey } from '../domain/date';
+import { ACCENTS, FONT_SCALES } from '../domain/uiPrefs';
+import { useEffectiveTheme } from '../hooks/useEffectiveTheme';
+import { todayKey } from '../utils/today';
 import { parseIcs } from '../domain/icalendar';
 import { downloadCsv, downloadIcs, downloadMarkdown } from '../services/exportFile';
 import { createId } from '../domain/id';
@@ -71,7 +73,9 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
   const [notifTestMsg, setNotifTestMsg] = useState('');
   const [renaming, setRenaming] = useState<{ name: string; value: string } | null>(null);
   const tags = collectTags(gtdTasks);
-  const overdueNow = overdueCount(gtdTasks, localDateKey());
+  const overdueNow = overdueCount(gtdTasks, todayKey());
+  const ui = store.uiPrefs;
+  const effectiveDark = useEffectiveTheme() === 'dark';
 
   useEffect(() => { checkExactAlarms().then(setExactAlarms); }, []);
 
@@ -468,6 +472,135 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
             <button key={val} onClick={() => setTheme(val)}
               className={`flex-1 h-10 rounded-xl text-[12px] font-bold border transition-all flex items-center justify-center gap-2 ${theme === val ? 'bg-[var(--primary)] text-white border-[var(--primary)]' : 'bg-[var(--surface)] text-[var(--text-dim)] border-[var(--border)] hover:border-[var(--border)]'}`}>
               {theme === val && <Check className="w-4 h-4" />}{label}
+            </button>
+          ))}
+        </div>
+
+        {/* M4 — only meaningful where there is black to gain. */}
+        {effectiveDark && (
+          <>
+            <div className="my-4 h-px bg-[var(--border)]" />
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div id="amoled-label" className="text-[13px] text-[var(--text)] font-medium">{t('settings.amoled')}</div>
+                <div id="amoled-desc" className="text-[11px] text-[var(--text-dim)]">{t('settings.amoledSub')}</div>
+              </div>
+              <Toggle on={ui.amoled} onClick={() => store.setUiPref('amoled', !ui.amoled)}
+                labelledBy="amoled-label" describedBy="amoled-desc" />
+            </div>
+          </>
+        )}
+
+        {/* M6 */}
+        <div className="my-4 h-px bg-[var(--border)]" />
+        <div className="text-[12px] text-[var(--text)] font-medium mb-2">{t('settings.accent')}</div>
+        <div className="flex gap-2 flex-wrap">
+          {Object.entries(ACCENTS).map(([key, pair]) => (
+            <button key={key} onClick={() => store.setUiPref('accent', key)}
+              aria-label={t(`settings.accent.${key}`)} aria-pressed={ui.accent === key}
+              className={`w-9 h-9 rounded-xl border-2 grid place-items-center transition-all ${ui.accent === key ? 'border-[var(--text)] scale-105' : 'border-transparent'}`}
+              style={{ background: effectiveDark ? pair.dark : pair.light }}>
+              {ui.accent === key && <Check className="w-4 h-4 text-white" />}
+            </button>
+          ))}
+        </div>
+
+        {/* M7 */}
+        <div className="my-4 h-px bg-[var(--border)]" />
+        <div className="text-[12px] text-[var(--text)] font-medium mb-2">{t('settings.textSize')}</div>
+        <div className="flex gap-2">
+          {FONT_SCALES.map(scale => (
+            <button key={scale} onClick={() => store.setUiPref('fontScale', scale)} aria-pressed={ui.fontScale === scale}
+              className={`flex-1 h-10 rounded-xl border font-bold transition-all ${ui.fontScale === scale ? 'bg-[var(--primary)] text-white border-[var(--primary)]' : 'bg-[var(--surface)] text-[var(--text-dim)] border-[var(--border)]'}`}
+              style={{ fontSize: `${11 * scale}px` }}>
+              A
+            </button>
+          ))}
+        </div>
+
+        {/* M8 */}
+        <div className="my-4 h-px bg-[var(--border)]" />
+        <div className="text-[12px] text-[var(--text)] font-medium mb-2">{t('settings.density')}</div>
+        <div className="flex gap-2">
+          {([['comfortable', t('settings.densityComfortable')], ['compact', t('settings.densityCompact')]] as const).map(([val, label]) => (
+            <button key={val} onClick={() => store.setUiPref('density', val)} aria-pressed={ui.density === val}
+              className={`flex-1 h-10 rounded-xl text-[12px] font-bold border transition-all ${ui.density === val ? 'bg-[var(--primary)] text-white border-[var(--primary)]' : 'bg-[var(--surface)] text-[var(--text-dim)] border-[var(--border)]'}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {/* M18 */}
+        <div className="my-4 h-px bg-[var(--border)]" />
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div id="reduce-motion-label" className="text-[13px] text-[var(--text)] font-medium">{t('settings.reduceMotion')}</div>
+            <div id="reduce-motion-desc" className="text-[11px] text-[var(--text-dim)]">{t('settings.reduceMotionSub')}</div>
+          </div>
+          <Toggle on={ui.reduceMotion} onClick={() => store.setUiPref('reduceMotion', !ui.reduceMotion)}
+            labelledBy="reduce-motion-label" describedBy="reduce-motion-desc" />
+        </div>
+
+        {/* M17 */}
+        <div className="my-4 h-px bg-[var(--border)]" />
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div id="haptics-label" className="text-[13px] text-[var(--text)] font-medium">{t('settings.haptics')}</div>
+            <div id="haptics-desc" className="text-[11px] text-[var(--text-dim)]">{t('settings.hapticsSub')}</div>
+          </div>
+          <Toggle on={ui.haptics} onClick={() => store.setUiPref('haptics', !ui.haptics)}
+            labelledBy="haptics-label" describedBy="haptics-desc" />
+        </div>
+
+        {/* M24 — appearance only; the data reset lives at the bottom of the page. */}
+        <div className="my-4 h-px bg-[var(--border)]" />
+        <button onClick={() => askConfirm({ title: t('settings.resetUi'), message: t('settings.resetUiMsg'), confirmLabel: t('settings.resetUi'), onConfirm: () => store.resetUiPrefs() })}
+          className="h-9 px-3 rounded-lg border border-[var(--border)] text-[11px] font-bold text-[var(--text-dim)] hover:text-[var(--text)]">
+          {t('settings.resetUi')}
+        </button>
+      </div>
+
+      {/* Formats and start-up (M10/M11/M12/M13) */}
+      <div className="card p-5 md:p-6 anim-fade anim-delay-2">
+        <div className="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-widest mb-4 flex items-center gap-2"><Clock className="w-3.5 h-3.5" /> {t('settings.formats')}</div>
+
+        <div className="text-[12px] text-[var(--text)] font-medium mb-2">{t('settings.clock')}</div>
+        <div className="flex gap-2 mb-4">
+          {([['auto', t('settings.formatAuto')], ['24h', '13:00'], ['12h', '1:00 PM']] as const).map(([val, label]) => (
+            <button key={val} onClick={() => store.setUiPref('clock', val)} aria-pressed={ui.clock === val}
+              className={`flex-1 h-10 rounded-xl text-[12px] font-bold border transition-all ${ui.clock === val ? 'bg-[var(--primary)] text-white border-[var(--primary)]' : 'bg-[var(--surface)] text-[var(--text-dim)] border-[var(--border)]'}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <div className="text-[12px] text-[var(--text)] font-medium mb-2">{t('settings.dateFormat')}</div>
+        <div className="flex gap-2 mb-4 flex-wrap">
+          {([['auto', t('settings.formatAuto')], ['dmy', '28 Jul 2026'], ['mdy', 'Jul 28, 2026'], ['ymd', '2026-07-28']] as const).map(([val, label]) => (
+            <button key={val} onClick={() => store.setUiPref('dateFormat', val)} aria-pressed={ui.dateFormat === val}
+              className={`h-10 px-3 rounded-xl text-[11px] font-bold border transition-all ${ui.dateFormat === val ? 'bg-[var(--primary)] text-white border-[var(--primary)]' : 'bg-[var(--surface)] text-[var(--text-dim)] border-[var(--border)]'}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <div className="text-[12px] text-[var(--text)] font-medium mb-2">{t('settings.startView')}</div>
+        <div className="flex gap-2 mb-4">
+          {([['home', t('bottomNav.home')], ['calendar', t('bottomNav.calendar')], ['manage', t('bottomNav.manager')]] as const).map(([val, label]) => (
+            <button key={val} onClick={() => store.setUiPref('startView', val)} aria-pressed={ui.startView === val}
+              className={`flex-1 h-10 rounded-xl text-[12px] font-bold border transition-all ${ui.startView === val ? 'bg-[var(--primary)] text-white border-[var(--primary)]' : 'bg-[var(--surface)] text-[var(--text-dim)] border-[var(--border)]'}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <div className="text-[12px] text-[var(--text)] font-medium mb-1">{t('settings.dayStart')}</div>
+        <p className="text-[11px] text-[var(--text-dim)] mb-2">{t('settings.dayStartSub')}</p>
+        <div className="flex gap-2 flex-wrap">
+          {[0, 3, 4, 5, 6].map(hour => (
+            <button key={hour} onClick={() => store.setUiPref('dayStartHour', hour)} aria-pressed={ui.dayStartHour === hour}
+              className={`h-9 px-3 rounded-lg text-[11px] font-bold border transition-all mono ${ui.dayStartHour === hour ? 'bg-[var(--primary)] text-white border-[var(--primary)]' : 'bg-[var(--surface)] text-[var(--text-dim)] border-[var(--border)]'}`}>
+              {hour === 0 ? t('settings.dayStartMidnight') : `${String(hour).padStart(2, '0')}:00`}
             </button>
           ))}
         </div>
