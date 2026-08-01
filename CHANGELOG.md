@@ -7,6 +7,24 @@ This project uses Semantic Versioning (`MAJOR.MINOR.PATCH`). A version is raised
 Audit follow-up (`docs/FEATURE-AUDIT-2026-07-26.md`): critical defects, then the
 recurrence rework.
 
+### Task statistics
+
+The statistics screen was entirely about goals and sessions; it could not answer
+anything about tasks.
+
+- When you actually finish things, as a distribution across the hours of the day.
+- How work lands against its date: how many dated tasks ran late, and by how much
+  on average. Measured against the deadline where there is one, since that is the
+  promise and the due date is only the plan.
+- How often due dates get pushed forward, and which tasks you keep putting off.
+  Nothing was recording this before, so the counter starts from now.
+- What the focus timer accumulated — pomodoros and real minutes — which was being
+  collected and never shown.
+- Per-project completion, ordered so that whatever is overdue comes first.
+
+The automatic carry-forward of overdue tasks deliberately does not count as
+putting something off, or it would add one every morning and drown the signal.
+
 ### Screen states and errors
 
 - An offline banner that explains rather than alarms — everything except AI works

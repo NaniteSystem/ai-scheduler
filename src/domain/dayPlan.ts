@@ -96,6 +96,10 @@ export function freeWindows(
  * Only the due date moves. A start date, a deadline and any scheduled calendar
  * time stay where the user put them: rolling a deadline forward would quietly
  * erase the very thing that made the task late.
+ *
+ * This deliberately does not touch `postponedCount` (O9). That counter measures
+ * how often *the user* puts something off; an automatic daily carry-forward
+ * would add one every morning and drown the signal it exists to show.
  */
 export function rolloverOverdue(tasks: GTDTask[], todayKey: string, now: Date = new Date()): GTDTask[] {
   const timestamp = now.toISOString();

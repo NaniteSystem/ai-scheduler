@@ -14,6 +14,7 @@ import { emptyTrash, purgeExpiredTrash, purgeTask } from './domain/trash';
 import { skipOccurrence } from './domain/recurrenceRule';
 import { clampText, pruneDrafts, TITLE_MAX } from './domain/taskFields';
 import { rolloverOverdue } from './domain/dayPlan';
+import { postponedCount } from './domain/taskStats';
 import { DEFAULT_UI_PREFS, dayKey } from './domain/uiPrefs';
 import { isFinished, isOpen } from './domain/taskStatus';
 import { removeTag as removeTagFromTasks, renameTag as renameTagOnTasks } from './domain/searchQuery';
@@ -804,7 +805,12 @@ export const useStore = create<S>()(persist((set) => ({
   },
   processTask: (id, status, ctx) => set((s) => {
     const before = s.gtdTasks.find(task => task.id === id);
-    const next = transitionTaskStatus(s, id, status, ctx);
+    // "Tomorrow" and "next week" arrive through here, and they are postponements
+    // as surely as dragging the date in the editor is.
+    const withCount = before && ctx && 'dueDate' in ctx
+      ? { ...ctx, postponedCount: postponedCount(before, ctx.dueDate) }
+      : ctx;
+    const next = transitionTaskStatus(s, id, status, withCount);
     // Completion is one tap in every task list. For non-recurring tasks keep a
     // short rollback window, including a linked calendar session, so a stray
     // tap never turns into silent data loss. Recurring completion deliberately
@@ -821,7 +827,14 @@ export const useStore = create<S>()(persist((set) => ({
     return next;
   }),
   updateTask: (id, patch) => set((s) => ({
-    gtdTasks: s.gtdTasks.map((x) => x.id === id ? { ...x, ...patch, updatedAt: new Date().toISOString() } : x),
+    gtdTasks: s.gtdTasks.map((x) => x.id === id ? {
+      ...x,
+      ...patch,
+      // O9: counted here rather than at the callers, because a due date moves
+      // from the editor, the card menu, the overdue banner and a bulk action.
+      ...('dueDate' in patch ? { postponedCount: postponedCount(x, patch.dueDate) } : {}),
+      updatedAt: new Date().toISOString(),
+    } : x),
     sessions: patch.sessionId
       ? s.sessions.map(session => session.id === patch.sessionId ? { ...session, taskId: id } : session)
       : s.sessions,

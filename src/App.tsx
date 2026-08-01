@@ -28,6 +28,7 @@ import { Drawer } from './components/ui/Drawer';
 import { fmtHours, fmtDur } from './utils/duration';
 import { formatFullDate, formatTime } from './utils/formats';
 import { todayKey } from './utils/today';
+import { completionByHour, focusStats, latenessStats, mostPostponed, peakHour, projectStats, totalPostponements } from './domain/taskStats';
 import { hasTodayFocus } from './domain/taskFocus';
 import { isOpen } from './domain/taskStatus';
 import { isRecurring, taskRule } from './domain/taskTransitions';
@@ -664,6 +665,14 @@ export default function App(){
 {activeView==='statistics'&&(()=>{
   const activeGoals=goals.filter(g=>(g.status??'active')==='active');
   const bestGoalStreak=Math.max(0,...goals.map(g=>goalStreak(g,sessions)));
+  const hourBuckets=completionByHour(gtdTasks);
+  const maxHour=Math.max(...hourBuckets);
+  const peak=peakHour(hourBuckets);
+  const lateness=latenessStats(gtdTasks);
+  const postponeTotal=totalPostponements(gtdTasks);
+  const worstOffenders=mostPostponed(gtdTasks);
+  const focus=focusStats(gtdTasks);
+  const projectRows=projectStats(gtdTasks,projects,todayKey());
   const totalHoursLogged=+(sessions.filter(s=>s.status==='done').reduce((a,s)=>a+s.durationMinutes,0)/60).toFixed(1);
   const cards=[
     {l:t('progress.language'),v:fmtHours(langHours, store.lang),s:'',n:t('progress.studied'),c:'#e11d48'},
@@ -686,6 +695,94 @@ export default function App(){
       {cards.map((k,i)=><div key={i} className="tcard p-5"><div className="text-[10px] font-bold uppercase tracking-wider" style={{color:k.c}}>{k.l}</div><div className="flex items-baseline gap-1 mt-2"><span className="text-[40px] leading-none font-bold mono" style={{color:k.c}}>{k.v}</span><span className="text-[16px] text-[var(--text-dim)]">{k.s}</span></div><div className="text-[11px] text-[var(--text-dim)] mt-1">{k.n}</div></div>)}
     </div>
     <div className="tcard p-5"><div className="text-[12px] font-bold text-[var(--text)] mb-1">{t('overview.timeByTask')}</div><EnergyChart/></div>
+
+    {/* ── Task-side statistics (section O) ────────────────────────────────
+        Everything above this line is about goals and sessions; none of it
+        could answer "when do I actually finish things" or "what do I keep
+        putting off". */}
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 md:gap-4">
+      {/* O7 */}
+      <div className="tcard p-5">
+        <div className="text-[12px] font-bold text-[var(--text)]">{t('stats.byHour')}</div>
+        <p className="text-[11px] text-[var(--text-dim)] mt-0.5 mb-3">
+          {peak ? t('stats.peakHour', { h: `${String(peak.hour).padStart(2, '0')}:00`, n: peak.count }) : t('stats.noCompletions')}
+        </p>
+        <div className="flex items-end gap-[2px] h-24" role="img" aria-label={t('stats.byHour')}>
+          {hourBuckets.map((count, hour) => (
+            <div key={hour} className="flex-1 rounded-t transition-all"
+              title={`${String(hour).padStart(2, '0')}:00 — ${count}`}
+              style={{
+                height: `${maxHour ? Math.max(count ? 6 : 2, (count / maxHour) * 100) : 2}%`,
+                background: count === maxHour && count > 0 ? 'var(--primary)' : 'var(--surface-2)',
+              }} />
+          ))}
+        </div>
+        <div className="flex justify-between text-[9px] text-[var(--text-dim)] mono mt-1"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
+      </div>
+
+      {/* O8 + O9 + O19 */}
+      <div className="tcard p-5 space-y-3">
+        <div>
+          <div className="text-[12px] font-bold text-[var(--text)]">{t('stats.punctuality')}</div>
+          <p className="text-[11px] text-[var(--text-dim)] mt-0.5">
+            {lateness.measured === 0
+              ? t('stats.noDatedWork')
+              : lateness.late === 0
+              ? t('stats.alwaysOnTime', { n: lateness.measured })
+              : t('stats.lateSummary', { n: lateness.late, total: lateness.measured, d: lateness.averageDaysLate })}
+          </p>
+        </div>
+        <div className="h-px bg-[var(--border)]" />
+        <div>
+          <div className="text-[12px] font-bold text-[var(--text)]">{t('stats.postponed')}</div>
+          <p className="text-[11px] text-[var(--text-dim)] mt-0.5">
+            {postponeTotal === 0 ? t('stats.noPostponements') : t('stats.postponedSummary', { n: postponeTotal })}
+          </p>
+          {worstOffenders.length > 0 && (
+            <ul className="mt-1.5 space-y-1">
+              {worstOffenders.map(task => (
+                <li key={task.id} className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="truncate text-[var(--text)]">{task.title}</span>
+                  <span className="mono shrink-0 text-[var(--text-dim)]">×{task.postponedCount}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="h-px bg-[var(--border)]" />
+        <div>
+          <div className="text-[12px] font-bold text-[var(--text)]">{t('stats.focus')}</div>
+          <p className="text-[11px] text-[var(--text-dim)] mt-0.5">
+            {focus.tasks === 0
+              ? t('stats.noFocus')
+              : t('stats.focusSummary', { p: focus.pomodoros, d: fmtDur(focus.minutes, store.lang), n: focus.tasks })}
+          </p>
+        </div>
+      </div>
+    </div>
+
+    {/* O6 */}
+    {projectRows.length > 0 && (
+      <div className="tcard p-5">
+        <div className="text-[12px] font-bold text-[var(--text)] mb-3">{t('stats.byProject')}</div>
+        <div className="space-y-2.5">
+          {projectRows.map(row => (
+            <div key={row.project.id}>
+              <div className="flex items-center justify-between gap-3 text-[11px] mb-1">
+                <span className="truncate text-[var(--text)] flex items-center gap-1.5">
+                  {row.project.emoji && <span>{row.project.emoji}</span>}{row.project.title}
+                  {row.overdue > 0 && <span className="text-red-400 font-bold shrink-0">{t('stats.overdueN', { n: row.overdue })}</span>}
+                </span>
+                <span className="mono shrink-0 text-[var(--text-dim)]">{row.done}/{row.done + row.open} · {row.percent}%</span>
+              </div>
+              <div className="h-1.5 w-full bg-[var(--surface-2)] rounded-full overflow-hidden">
+                <div className="h-full rounded-full" style={{ width: `${row.percent}%`, background: row.project.color }} />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    )}
   </div>;
 })()}
 

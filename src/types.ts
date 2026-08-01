@@ -282,6 +282,9 @@ export interface GTDTask {
   dueTime?: string;
   /** Hide the task from the action lists until this date (A15). */
   startDate?: string;
+  /** How many times the due date has been pushed forward (O9). Nothing was
+   *  recording this, so "how often do I put this off" was unanswerable. */
+  postponedCount?: number;
   /** Hard deadline, distinct from `dueDate`: the due date is when the work is
    *  planned, the deadline is when it stops being worth doing (A16). */
   deadline?: string;

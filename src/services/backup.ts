@@ -153,6 +153,7 @@ function projectIsValid(value: unknown): boolean {
     && optionalFieldIsValid(value, 'goalId', field => typeof field === 'string')
     && optionalFieldIsValid(value, 'areaId', field => typeof field === 'string')
     && optionalFieldIsValid(value, 'startDate', dateIsValid)
+    && optionalFieldIsValid(value, 'postponedCount', field => Number.isInteger(field) && (field as number) >= 0)
     && optionalFieldIsValid(value, 'targetDate', dateIsValid)
     && optionalFieldIsValid(value, 'deadline', dateIsValid)
     && optionalFieldIsValid(value, 'reviewCadence', field => typeof field === 'string' && PROJECT_REVIEW_CADENCES.has(field))
