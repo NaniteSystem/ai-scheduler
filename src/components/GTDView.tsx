@@ -17,7 +17,7 @@ import {
   Wifi, Phone, Home, ShoppingCart,
   Timer, Hourglass, Minus, Circle, CheckCircle2, Calendar, Play,
   SlidersHorizontal, MoreHorizontal, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Pin, ArrowUpRight, Link2, Ban, MessageSquare,
-  Sun, Sparkles, Layers, Target, Repeat, Bell, AlertTriangle, CalendarClock, Copy, XCircle, Hourglass as HourglassIcon
+  Sun, Sparkles, Layers, Target, Repeat, Bell, AlertTriangle, CalendarClock, Copy, ClipboardCopy, Share2, XCircle, Hourglass as HourglassIcon
 } from 'lucide-react';
 import { addDays, format, isToday, isTomorrow, parseISO } from 'date-fns';
 import { createId } from '../domain/id';
@@ -29,6 +29,7 @@ import { REMINDER_OFFSETS } from '../domain/reminders';
 import { matchTask, parseSearchQuery } from '../domain/searchQuery';
 import { blocking, moveSubtask, openBlockers, wouldCreateCycle } from '../domain/taskLinks';
 import { taskRule } from '../domain/taskTransitions';
+import { taskToText } from '../domain/taskShare';
 import { clampText, deadlineState, isDeferred, NOTES_MAX, textLength, TITLE_MAX } from '../domain/taskFields';
 import { ASSIGNABLE_STATUSES, isFinished, isOpen } from '../domain/taskStatus';
 import { fromLegacyPattern } from '../domain/recurrenceRule';
@@ -75,6 +76,29 @@ const todayStr = () => todayKey();
 export const isOverdue = (t: GTDTask) => !!t.dueDate && t.dueDate < todayStr();
 const dueTodayOrOverdue = (t: GTDTask) => !!t.dueDate && t.dueDate <= todayStr();
 
+/**
+ * Q6 — a tick that draws itself.
+ *
+ * Swapping one icon for another reads as a state that was always there; the
+ * stroke animation reads as something the user just did. The circle is static
+ * so only the mark moves.
+ */
+function DrawnCheck() {
+  return (
+    <svg viewBox="0 0 24 24" className="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+      <circle cx="12" cy="12" r="10" strokeWidth="2" opacity="0.35" />
+      <motion.path
+        d="M7.5 12.5l3 3 6-6.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        initial={{ pathLength: 0 }}
+        animate={{ pathLength: 1 }}
+        transition={{ duration: 0.28, ease: 'easeOut' }}
+      />
+    </svg>
+  );
+}
+
 // ─── Task Card ───────────────────────────────────────────────────────────────
 function TaskCard({ task, compact: forceCompact = false, selecting = false, selected = false, onSelect }: { task: GTDTask; compact?: boolean; selecting?: boolean; selected?: boolean; onSelect?: () => void }) {
   // M8: the compact rendering already existed for the "recently completed"
@@ -97,6 +121,36 @@ function TaskCard({ task, compact: forceCompact = false, selecting = false, sele
   const isTodayDue = task.dueDate && isToday(parseISO(task.dueDate));
   const isTomorrowDue = task.dueDate && isTomorrow(parseISO(task.dueDate));
   const isFocusedToday = hasTodayFocus(task);
+  const [copied, setCopied] = useState(false);
+  const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+  const shareText = () => taskToText(task, projects);
+  const confirmCopy = () => {
+    setCopied(true);
+    hapticTick();
+    window.setTimeout(() => setCopied(false), 1600);
+  };
+  const copyTask = async () => {
+    const text = shareText();
+    try {
+      await navigator.clipboard.writeText(text);
+      confirmCopy();
+    } catch {
+      // Clipboard access can be refused (insecure origin, denied permission).
+      // A silent no-op would look like the button is broken.
+      const field = document.createElement('textarea');
+      field.value = text;
+      field.style.position = 'fixed';
+      field.style.opacity = '0';
+      document.body.appendChild(field);
+      field.select();
+      try { document.execCommand('copy'); confirmCopy(); } catch { /* nothing more to try */ }
+      field.remove();
+    }
+  };
+  const shareTask = async () => {
+    try { await navigator.share({ title: task.title, text: shareText() }); }
+    catch { /* the user dismissed the sheet — not an error */ }
+  };
   const cardRule = taskRule(task);
   const cardToday = todayKey();
   const cardDeadline = deadlineState(task, cardToday);
@@ -214,6 +268,15 @@ function TaskCard({ task, compact: forceCompact = false, selecting = false, sele
           : 'border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border)]'
       }`}
     >
+      <AnimatePresence>
+        {copied && (
+          <motion.div key="copied" role="status" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            className="absolute top-2 right-2 z-30 rounded-lg bg-[var(--text)] text-[var(--bg)] text-[10px] font-bold px-2 py-1 pointer-events-none">
+            {tr('gtd.copied')}
+          </motion.div>
+        )}
+      </AnimatePresence>
       {completing && (
         <div className="absolute inset-0 pointer-events-none grid place-items-center overflow-hidden rounded-[18px]">
           <motion.div
@@ -252,7 +315,7 @@ function TaskCard({ task, compact: forceCompact = false, selecting = false, sele
             aria-label={task.title}
           >
             {task.status === 'done'
-              ? <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+              ? <DrawnCheck />
               : task.status === 'cancelled'
               ? <XCircle className="w-4 h-4 text-[var(--text-dim)]" />
               : <Circle className="w-4 h-4 text-[var(--border)] group-hover:text-[#555]" />
@@ -367,6 +430,13 @@ function TaskCard({ task, compact: forceCompact = false, selecting = false, sele
                 <Bell className="w-3 h-3" />{format(parseISO(task.remindAt), 'MMM d', { locale })}, {formatTime(parseISO(task.remindAt).getHours() * 60 + parseISO(task.remindAt).getMinutes())}
               </span>
             )}
+            {/* Q35: the relative reminders (C3) had no mark of any kind, so a
+                task with three of them looked like a task with none. */}
+            {!task.remindAt && !!task.reminders?.length && (
+              <span className="flex items-center gap-1 text-[10px] text-sky-400" title={tr('gtd.reminders')}>
+                <Bell className="w-3 h-3" />{task.reminders.length > 1 ? `×${task.reminders.length}` : offsetLabel(task.reminders[0], tr)}
+              </span>
+            )}
             {/* Tags — coloured when the tag has an entry in the registry (E12) */}
             {(task.tags || []).map(tag => {
               const color = tagColors.get(tag.toLowerCase());
@@ -448,6 +518,12 @@ function TaskCard({ task, compact: forceCompact = false, selecting = false, sele
                 </div>
                 <button onClick={() => runMoreAction(() => openEditTask(task.id))} className="w-full h-9 px-3 rounded-lg text-left text-[12px] font-semibold text-[var(--text)] hover:bg-[var(--surface-2)] flex items-center gap-2"><Edit2 className="w-3.5 h-3.5" />{tr('gtd.editTask')}</button>
                 <button onClick={() => runMoreAction(() => useStore.getState().duplicateTask(task.id))} className="w-full h-9 px-3 rounded-lg text-left text-[12px] font-semibold text-[var(--text)] hover:bg-[var(--surface-2)] flex items-center gap-2"><Copy className="w-3.5 h-3.5" />{tr('gtd.duplicate')}</button>
+                {/* Q29/Q30 */}
+                <button onClick={() => runMoreAction(copyTask)} className="w-full h-9 px-3 rounded-lg text-left text-[12px] font-semibold text-[var(--text)] hover:bg-[var(--surface-2)] flex items-center gap-2"><ClipboardCopy className="w-3.5 h-3.5" />{tr('gtd.copyText')}</button>
+                {/* Q31 — only where the platform can actually share. */}
+                {canShare && (
+                  <button onClick={() => runMoreAction(shareTask)} className="w-full h-9 px-3 rounded-lg text-left text-[12px] font-semibold text-[var(--text)] hover:bg-[var(--surface-2)] flex items-center gap-2"><Share2 className="w-3.5 h-3.5" />{tr('gtd.share')}</button>
+                )}
                 {/* A20: start and abandon, the two status moves with no other home. */}
                 {task.status !== 'doing' && !isFinished(task) && (
                   <button onClick={() => runMoreAction(() => processTask(task.id, 'doing'))} className="w-full h-9 px-3 rounded-lg text-left text-[12px] font-semibold text-[var(--text)] hover:bg-[var(--surface-2)] flex items-center gap-2"><Play className="w-3.5 h-3.5" />{tr('gtd.markDoing')}</button>
@@ -1332,6 +1408,9 @@ export function GTDView({ onBack }: { onBack?: () => void }) {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [showDeferred, setShowDeferred] = useState(false);
+  // Q19: long lists are easy to fall down and tedious to climb back up.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [scrolled, setScrolled] = useState(false);
   // Only count what actually narrows the list, so the badge never claims a
   // filter is on when the view is showing everything.
   const activeFilterCount = [
@@ -1745,7 +1824,9 @@ export function GTDView({ onBack }: { onBack?: () => void }) {
 
       {/* Content Area */}
       <div
-        className="flex-1 overflow-y-auto px-4 md:px-8 py-4 md:py-6 max-w-5xl mx-auto w-full space-y-4"
+        ref={scrollRef}
+        onScroll={event => setScrolled((event.target as HTMLDivElement).scrollTop > 600)}
+        className="relative flex-1 overflow-y-auto px-4 md:px-8 py-4 md:py-6 max-w-5xl mx-auto w-full space-y-4"
         onTouchStart={onViewTouchStart}
         onTouchMove={onViewTouchMove}
         onTouchEnd={onViewTouchEnd}
@@ -2011,6 +2092,19 @@ export function GTDView({ onBack }: { onBack?: () => void }) {
             </div>
           );
         })()}
+
+        <AnimatePresence>
+          {scrolled && (
+            <motion.button key="to-top" initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.8 }}
+              transition={{ duration: 0.18 }}
+              onClick={() => scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}
+              aria-label={tr('gtd.scrollTop')} title={tr('gtd.scrollTop')}
+              className="hit fixed bottom-24 right-5 z-30 w-11 h-11 rounded-full bg-[var(--surface)] border border-[var(--border)] grid place-items-center text-[var(--text)]"
+              style={{ boxShadow: 'var(--shadow-md)' }}>
+              <ArrowUp className="w-5 h-5" />
+            </motion.button>
+          )}
+        </AnimatePresence>
 
         {viewMode === 'lists' && <div className="space-y-3">
           <AnimatePresence mode="popLayout" initial={false}>

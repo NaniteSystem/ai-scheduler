@@ -7,6 +7,16 @@ This project uses Semantic Versioning (`MAJOR.MINOR.PATCH`). A version is raised
 Audit follow-up (`docs/FEATURE-AUDIT-2026-07-26.md`): critical defects, then the
 recurrence rework.
 
+### Task card polish
+
+- A task carrying relative reminders ("15 min before") now shows a bell like one
+  with an absolute reminder does. Before, three reminders and none looked alike.
+- Copy a task as plain text, or hand it to the system share sheet — readable
+  lines rather than a dump of fields. The share entry appears only where the
+  platform can actually share.
+- A "back to top" button once a list has been scrolled a fair way down.
+- The completion tick is drawn rather than swapped in.
+
 ### Task statistics
 
 The statistics screen was entirely about goals and sessions; it could not answer
