@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher shortcut icon (J9): today's checklist. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp"
+    android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="@color/widget_accent"
+        android:pathData="M24,2A22,22 0 1,1 23.99,2Z" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M14,16h6v4h-6z M22,16h12v4h-12z M14,22h6v4h-6z M22,22h12v4h-12z M14,28h6v4h-6z M22,28h12v4h-12z" />
+</vector>

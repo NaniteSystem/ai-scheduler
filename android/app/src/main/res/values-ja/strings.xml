@@ -1,0 +1,17 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="widget_today_label">Nebulla — 今日</string>
+    <string name="widget_today_desc">今日のセッション、タスク、習慣とクイック追加</string>
+    <string name="widget_actions_label">Nebulla — クイック操作</string>
+    <string name="widget_actions_desc">タスクをすばやく記録、または「今日」とカレンダーを開く</string>
+    <string name="widget_action_capture">記録</string>
+    <string name="widget_action_today">今日</string>
+    <string name="widget_action_calendar">カレンダー</string>
+    <string name="shortcut_capture_short">記録</string>
+    <string name="shortcut_capture_long">タスクを記録</string>
+    <string name="shortcut_today_short">今日</string>
+    <string name="shortcut_today_long">今日の予定</string>
+    <string name="shortcut_calendar_short">カレンダー</string>
+    <string name="shortcut_calendar_long">カレンダーを開く</string>
+    <string name="share_target_label">Nebulla に記録</string>
+</resources>

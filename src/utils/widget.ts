@@ -9,6 +9,7 @@ import { isOpen } from '../domain/taskStatus';
 
 interface WidgetBridgePlugin {
   setToday(opts: { date: string; lines: string; empty: string }): Promise<void>;
+  setTaskShortcuts(opts: { items: { id: string; title: string }[] }): Promise<void>;
 }
 
 const WidgetBridge = registerPlugin<WidgetBridgePlugin>('WidgetBridge');
@@ -47,6 +48,15 @@ export async function syncWidget(sessions: Session[], tasks: GTDTask[], habits: 
       lines,
       empty: translate(lang, 'widget.empty'),
     });
+
+    // J10: the same "what am I doing today" list, projected onto the launcher.
+    // Focused tasks first — those are the ones a person chose for today, rather
+    // than everything that merely happens to be due.
+    const shortcutTasks = [
+      ...due.filter(t => hasTodayFocus(t, todayKey)),
+      ...due.filter(t => !hasTodayFocus(t, todayKey)),
+    ].slice(0, 3).map(t => ({ id: t.id, title: t.title }));
+    await WidgetBridge.setTaskShortcuts({ items: shortcutTasks });
   } catch {
     /* widget is best-effort */
   }

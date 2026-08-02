@@ -1,0 +1,17 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="widget_today_label">Nebulla — Сегодня</string>
+    <string name="widget_today_desc">Сессии, задачи и привычки на сегодня с быстрым добавлением</string>
+    <string name="widget_actions_label">Nebulla — Быстрые действия</string>
+    <string name="widget_actions_desc">Быстро записать задачу или открыть «Сегодня» и календарь</string>
+    <string name="widget_action_capture">Записать</string>
+    <string name="widget_action_today">Сегодня</string>
+    <string name="widget_action_calendar">Календарь</string>
+    <string name="shortcut_capture_short">Записать</string>
+    <string name="shortcut_capture_long">Записать задачу</string>
+    <string name="shortcut_today_short">Сегодня</string>
+    <string name="shortcut_today_long">План на сегодня</string>
+    <string name="shortcut_calendar_short">Календарь</string>
+    <string name="shortcut_calendar_long">Открыть календарь</string>
+    <string name="share_target_label">Записать в Nebulla</string>
+</resources>

@@ -7,6 +7,8 @@ import { useEffectiveTheme } from './hooks/useEffectiveTheme';
 import { useAppearance } from './hooks/useAppearance';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { notesSince, shouldShowWhatsNew } from './domain/release';
+import { TITLE_MAX } from './domain/taskFields';
+import { parseDeepLink } from './domain/deepLink';
 import { APP_VERSION } from './version';
 import { initReminderActionListener, syncReminders } from './utils/notifications';
 import { syncWidget } from './utils/widget';
@@ -328,23 +330,28 @@ export default function App(){
   useEffect(()=>{
     let h:{remove:()=>void}|undefined; let disposed=false;
     const openUrl=(url?:string)=>{
-      const path=(url||'').replace(/^nebulla:\/\//,'');
-      const host=path.split(/[/?#]/)[0];
-      if(host==='capture') { setCaptureOpen(true); return; }
-      // nebulla://task/{id} — opened from a reminder notification (C10).
-      if(host==='task'){
-        const id=path.split('/')[1]?.split(/[?#]/)[0];
-        if(id&&useStore.getState().gtdTasks.some(x=>x.id===id)){
+      const link=parseDeepLink(url);
+      if(!link)return;
+      if(link.kind==='capture'){
+        // J11/J12: text shared into the app lands in the capture field rather
+        // than being filed silently — what the parser made of it deserves a look
+        // before it becomes a task.
+        if(link.text) setQt(link.text.slice(0,TITLE_MAX));
+        setCaptureOpen(true);
+        return;
+      }
+      if(link.kind==='task'){
+        // Opened from a reminder notification (C10) or a launcher shortcut (J10);
+        // the task may have been finished or deleted since the link was made.
+        if(useStore.getState().gtdTasks.some(x=>x.id===link.id)){
           store.setActiveView('inbox');
-          store.openEditTask(id);
+          store.openEditTask(link.id);
           setSelectedGoalId(null);
           setOverviewChild(false);
         }
         return;
       }
-      const destination:Partial<Record<string,AppView>>={today:'dashboard',calendar:'week',manager:'manager',goals:'goals'};
-      const view=destination[host];
-      if(view){ store.setActiveView(view); setSelectedGoalId(null); setOverviewChild(false); }
+      store.setActiveView(link.view); setSelectedGoalId(null); setOverviewChild(false);
     };
     CapacitorApp.addListener('appUrlOpen',(e)=>{ openUrl(e.url); }).then(x=>{ if(disposed)x.remove(); else h=x; });
     CapacitorApp.getLaunchUrl().then(r=>{ openUrl(r?.url); }).catch(()=>{});

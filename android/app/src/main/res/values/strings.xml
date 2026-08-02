@@ -11,4 +11,11 @@
     <string name="widget_action_capture">Capture</string>
     <string name="widget_action_today">Today</string>
     <string name="widget_action_calendar">Calendar</string>
+    <string name="shortcut_capture_short">Capture</string>
+    <string name="shortcut_capture_long">Capture a task</string>
+    <string name="shortcut_today_short">Today</string>
+    <string name="shortcut_today_long">Today\'s plan</string>
+    <string name="shortcut_calendar_short">Calendar</string>
+    <string name="shortcut_calendar_long">Open the calendar</string>
+    <string name="share_target_label">Capture in Nebulla</string>
 </resources>
