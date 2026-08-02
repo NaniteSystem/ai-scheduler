@@ -339,6 +339,18 @@ const delegatedStoreMigration = migratePersistedState(
 assert.equal(delegatedStoreMigration.gtdTasks[0].status, 'someday-maybe');
 assert.equal(delegatedStoreMigration.gtdTasks[0].delegateTo, 'Aiko');
 
+// v14 — "what's new" needs a version to compare against. An install that
+// predates the field gets one, or the panel would never fire again for anyone.
+{
+  const seen = (state: Record<string, unknown>, version: number) =>
+    (migratePersistedState(state, version) as { lastSeenVersion?: string | null }).lastSeenVersion;
+  assert.equal(seen({ onboarded: true }, 13), '0.0.0');
+  assert.equal(seen({ onboarded: true, lastSeenVersion: '1.4.0' }, 13), '1.4.0', 'an existing stamp is left alone');
+  // Mid-onboarding: completing it stamps the current version, so no notes.
+  assert.equal(seen({ onboarded: false }, 13), undefined);
+  assert.equal(seen({ onboarded: true }, 14), undefined, 'only runs for older stores');
+}
+
 const projectStoreMigration = migratePersistedState({
   gtdTasks: [{ ...validTask, id: 't-project-old', projectId: undefined, project: 'Release train' }],
 }, 10) as { projects: { id: string; title: string }[]; gtdTasks: { projectId?: string; project?: string }[] };

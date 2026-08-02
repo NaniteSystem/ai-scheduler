@@ -6,6 +6,8 @@ import { useT, useDateLocale } from './i18n';
 import { useEffectiveTheme } from './hooks/useEffectiveTheme';
 import { useAppearance } from './hooks/useAppearance';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
+import { notesSince, shouldShowWhatsNew } from './domain/release';
+import { APP_VERSION } from './version';
 import { initReminderActionListener, syncReminders } from './utils/notifications';
 import { syncWidget } from './utils/widget';
 import { initTimerActionListener } from './utils/timerNotifications';
@@ -19,7 +21,7 @@ import { startVoice, voiceAvailable, voiceErrorCode, type VoiceErrorCode, type V
 import { format, addDays, startOfWeek, isSameDay, parseISO } from 'date-fns';
 import { CATEGORY_META } from './types';
 import type { Session, GTDTask, AppView } from './types';
-import { Calendar,Target,Clock,Plus,CheckCircle2,Circle,X,ChevronRight,ChevronLeft,Sparkles,AlertCircle,MapPin,Link as LinkIcon,Bell,RotateCcw,Repeat2,Edit2,Home as HomeIcon,User as UserIcon,Inbox,Archive,Flame,Timer,Wand2,Search as SearchIcon,Mic,Settings as SettingsIcon,LayoutGrid,BarChart3,Folder,Wifi,WifiOff } from 'lucide-react';
+import { Calendar,Target,Clock,Plus,CheckCircle2,Circle,X,ChevronRight,ChevronLeft,Sparkles,AlertCircle,MapPin,Link as LinkIcon,Bell,RotateCcw,Repeat2,Edit2,Home as HomeIcon,User as UserIcon,Inbox,Archive,Flame,Timer,Wand2,Search as SearchIcon,Mic,Settings as SettingsIcon,LayoutGrid,BarChart3,Folder,Wifi,WifiOff,Check } from 'lucide-react';
 import { EnergyChart } from './components/EnergyChart';
 import { NebullaMark } from './components/BrandLogo';
 import { ConfirmModal } from './components/ui/ConfirmModal';
@@ -210,6 +212,15 @@ export default function App(){
   const theme=useEffectiveTheme();
   useAppearance(theme);
   const connection=useOnlineStatus();
+  // R5: computed once at mount, so the panel cannot pop up mid-session.
+  const [whatsNewOpen,setWhatsNewOpen]=useState(()=>{
+    const s=useStore.getState();
+    return shouldShowWhatsNew(s.lastSeenVersion,APP_VERSION,s.onboarded);
+  });
+  // Frozen at mount too: marking the version seen empties this list, and a
+  // panel that blanks out while it fades away looks broken.
+  const [newNotes]=useState(()=>notesSince(useStore.getState().lastSeenVersion,APP_VERSION));
+  const dismissWhatsNew=()=>{setWhatsNewOpen(false);store.markVersionSeen(APP_VERSION);};
   useEffect(()=>{
     document.documentElement.lang=store.lang;
     document.documentElement.style.colorScheme=theme;
@@ -1007,6 +1018,37 @@ export default function App(){
 
       {/* ═══════════════════ GLOBAL SEARCH ═══════════════════ */}
       <SearchOverlay open={searchOpen} onClose={()=>setSearchOpen(false)}/>
+
+      {/* ═══ WHAT'S NEW (R5) ═══
+          Shown once per update, never to a first-time user: someone who has
+          just installed has no "before" to compare the changes against. */}
+      <AnimatePresence>
+        {whatsNewOpen&&(
+          <motion.div key="whats-new" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}}
+            className="fixed inset-0 z-[80] bg-black/50 grid place-items-end sm:place-items-center p-0 sm:p-6"
+            onClick={dismissWhatsNew}>
+            <motion.div initial={{y:40,opacity:0}} animate={{y:0,opacity:1}} exit={{y:20,opacity:0}} transition={{duration:0.22}}
+              role="dialog" aria-modal="true" aria-labelledby="whats-new-title"
+              onClick={event=>event.stopPropagation()}
+              className="w-full sm:max-w-[420px] rounded-t-3xl sm:rounded-3xl bg-[var(--surface)] border border-[var(--border)] p-6"
+              style={{boxShadow:'var(--shadow-lg)',paddingBottom:'calc(1.5rem + env(safe-area-inset-bottom))'}}>
+              <div className="w-10 h-10 rounded-2xl bg-[var(--primary)]/12 grid place-items-center mb-3"><Sparkles className="w-5 h-5 text-[var(--primary)]"/></div>
+              <h2 id="whats-new-title" className="text-[19px] font-bold text-[var(--text)]">{t('whatsNew.title',{v:APP_VERSION})}</h2>
+              <ul className="mt-3 space-y-2">
+                {newNotes.flatMap(note=>note.points).map(point=>(
+                  <li key={point} className="flex items-start gap-2 text-[13px] text-[var(--text-dim)] leading-relaxed">
+                    <Check className="w-4 h-4 text-[var(--primary)] shrink-0 mt-0.5"/><span>{t(point)}</span>
+                  </li>
+                ))}
+              </ul>
+              <button onClick={dismissWhatsNew}
+                className="mt-5 w-full h-11 rounded-xl bg-[var(--primary)] text-white text-[13px] font-bold">
+                {t('whatsNew.gotIt')}
+              </button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* ═══ CONNECTION ═══
           Everything except AI works offline, so this explains rather than

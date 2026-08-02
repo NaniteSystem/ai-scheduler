@@ -24,7 +24,8 @@ import {
 import { APP_VERSION } from '../version';
 import { BackupImportPreview } from './BackupImportPreview';
 import { backupImportErrorMessage, backupImportErrorDetail } from './settingsBackupImportError';
-import { User, Info, Clock, Target, Sparkles, Calendar, Check, Languages, LayoutGrid, Download, Upload, Trash2, Bell, ChevronLeft, Hash } from 'lucide-react';
+import { bugReportBody, diagnosticReport, supportMailto } from '../domain/support';
+import { User, Info, Clock, Target, Sparkles, Calendar, Check, Languages, LayoutGrid, Download, Upload, Trash2, Bell, ChevronLeft, Hash, LifeBuoy, Mail, Bug, Share2, Copy } from 'lucide-react';
 
 function Toggle({ on, onClick, labelledBy, describedBy }: {
   on: boolean;
@@ -86,6 +87,67 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
   const overdueNow = overdueCount(gtdTasks, todayKey());
   const ui = store.uiPrefs;
   const effectiveDark = useEffectiveTheme() === 'dark';
+
+  // R9: rebuilt on render so the block carries the state at the moment someone
+  // decides to report, not at the moment the screen opened.
+  const diagnostics = diagnosticReport({
+    version: APP_VERSION,
+    platform: Capacitor.getPlatform(),
+    language: lang,
+    storageStatus: store.storageStatus,
+    counts: {
+      tasks: gtdTasks.length,
+      sessions: sessions.length,
+      projects: store.projects.length,
+      habits: store.habits.length,
+    },
+  });
+  const [copiedWhat, setCopiedWhat] = useState<'diagnostics' | 'share' | null>(null);
+  const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+
+  const copyText = async (text: string, what: 'diagnostics' | 'share') => {
+    const confirm = () => {
+      setCopiedWhat(what);
+      window.setTimeout(() => setCopiedWhat(current => (current === what ? null : current)), 1600);
+    };
+    try {
+      await navigator.clipboard.writeText(text);
+      confirm();
+    } catch {
+      // Clipboard access can be refused (insecure origin, denied permission);
+      // a silent no-op would look like the button is broken.
+      const field = document.createElement('textarea');
+      field.value = text;
+      field.style.position = 'fixed';
+      field.style.opacity = '0';
+      document.body.appendChild(field);
+      field.select();
+      try { document.execCommand('copy'); confirm(); } catch { /* nothing more to try */ }
+      field.remove();
+    }
+  };
+
+  // R8/R9 — mail rather than an in-app form: it leaves the user a copy of what
+  // they sent, and works without an account or a server of ours.
+  const openMail = (subject: string, body: string) => {
+    window.location.href = supportMailto(subject, body);
+  };
+  const contactSupport = () => openMail(t('support.helpSubject'), `${t('support.helpPrompt')}\n\n`);
+  const reportBug = () => openMail(
+    t('support.bugSubject', { v: APP_VERSION }),
+    bugReportBody(t('support.bugPrompt'), diagnostics),
+  );
+
+  // R14
+  const shareApp = async () => {
+    const text = t('share.app');
+    if (canShare) {
+      try { await navigator.share({ title: 'Nebulla', text }); }
+      catch { /* the user dismissed the sheet — not an error */ }
+      return;
+    }
+    await copyText(text, 'share');
+  };
 
   useEffect(() => { checkExactAlarms().then(setExactAlarms); }, []);
 
@@ -726,6 +788,43 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
           className="w-full h-10 rounded-xl bg-[var(--primary)]/10 border border-[var(--primary)]/25 text-[var(--primary)] text-[12px] font-bold flex items-center justify-center gap-1.5 hover:bg-[var(--primary)]/15 transition-colors"
         >
           <Sparkles className="w-4 h-4" />{t('settings.guideOpen')}
+        </button>
+      </div>
+
+      {/* Help & feedback (R8, R9, R14) */}
+      <div className="card p-5 md:p-6 anim-fade anim-delay-2">
+        <div className="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-widest mb-4 flex items-center gap-2"><LifeBuoy className="w-3.5 h-3.5" /> {t('settings.help')}</div>
+        <p className="text-[12px] text-[var(--text-dim)] leading-relaxed mb-3">{t('settings.helpSub')}</p>
+        <button onClick={contactSupport}
+          className="w-full h-10 rounded-xl bg-[var(--primary)]/10 border border-[var(--primary)]/25 text-[var(--primary)] text-[12px] font-bold flex items-center justify-center gap-1.5 hover:bg-[var(--primary)]/15 transition-colors">
+          <Mail className="w-4 h-4" />{t('settings.contactSupport')}
+        </button>
+        <p className="text-[11px] text-[var(--text-dim)] leading-relaxed mt-2">{t('settings.contactSupportSub')}</p>
+
+        <div className="my-4 h-px bg-[var(--border)]" />
+        <p className="text-[12px] text-[var(--text-dim)] leading-relaxed mb-3">{t('settings.reportBugSub')}</p>
+        <button onClick={reportBug}
+          className="w-full h-10 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text)] text-[12px] font-bold flex items-center justify-center gap-1.5">
+          <Bug className="w-4 h-4" />{t('settings.reportBug')}
+        </button>
+        {/* Shown, not hidden: nothing leaves the device that the user cannot
+            read first — and it doubles as the fallback when no mail app opens. */}
+        <details className="mt-2">
+          <summary className="cursor-pointer text-[11px] font-medium text-[var(--text-dim)]">{t('settings.diagnostics')}</summary>
+          <pre className="mono mt-2 p-3 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-[10px] text-[var(--text-dim)] whitespace-pre-wrap break-all">{diagnostics}</pre>
+          <button onClick={() => copyText(diagnostics, 'diagnostics')}
+            className="mt-2 h-9 px-3 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-[11px] font-bold text-[var(--text)] flex items-center gap-1.5">
+            {copiedWhat === 'diagnostics' ? <Check className="w-3.5 h-3.5 text-[var(--primary)]" /> : <Copy className="w-3.5 h-3.5" />}
+            {copiedWhat === 'diagnostics' ? t('settings.diagnosticsCopied') : t('settings.diagnosticsCopy')}
+          </button>
+        </details>
+
+        <div className="my-4 h-px bg-[var(--border)]" />
+        <p className="text-[12px] text-[var(--text-dim)] leading-relaxed mb-3">{t('settings.shareAppSub')}</p>
+        <button onClick={shareApp}
+          className="w-full h-10 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text)] text-[12px] font-bold flex items-center justify-center gap-1.5">
+          {copiedWhat === 'share' ? <Check className="w-4 h-4 text-[var(--primary)]" /> : canShare ? <Share2 className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+          {copiedWhat === 'share' ? t('settings.diagnosticsCopied') : t('settings.shareApp')}
         </button>
       </div>
 

@@ -16,6 +16,7 @@ import { clampText, pruneDrafts, TITLE_MAX } from './domain/taskFields';
 import { rolloverOverdue } from './domain/dayPlan';
 import { postponedCount } from './domain/taskStats';
 import { DEFAULT_UI_PREFS, dayKey } from './domain/uiPrefs';
+import { APP_VERSION } from './version';
 import { isFinished, isOpen } from './domain/taskStatus';
 import { removeTag as removeTagFromTasks, renameTag as renameTagOnTasks } from './domain/searchQuery';
 import {
@@ -353,6 +354,9 @@ interface S {
   completeIntroCourse: () => void;
   resetIntroCourse: () => void;
   aiDisclaimerAcceptedAt: string | null;
+  /** Version whose release notes the user has already seen (R5). */
+  lastSeenVersion: string | null;
+  markVersionSeen: (version: string) => void;
   acceptAiDisclaimer: () => void;
   pendingGoalId: string | null;
   setPendingGoalId: (id: string | null) => void;
@@ -602,6 +606,10 @@ export const useStore = create<S>()(persist((set) => ({
   introCourseCompleted: false,
   completeIntroCourse: () => set({ introCourseCompleted: true }),
   resetIntroCourse: () => set({ introCourseCompleted: false }),
+  // null on a fresh install, which is exactly how "what's new" knows not to
+  // greet a first-time user with a list of changes.
+  lastSeenVersion: null,
+  markVersionSeen: (version) => set({ lastSeenVersion: version }),
   aiDisclaimerAcceptedAt: null,
   acceptAiDisclaimer: () => set({ aiDisclaimerAcceptedAt: new Date().toISOString() }),
   pendingGoalId: null,
@@ -641,7 +649,9 @@ export const useStore = create<S>()(persist((set) => ({
   requestEditSession: (id) => set({ editSessionId: id, sessionModalId: null, activeView: 'week' }),
   consumeEditSession: () => set({ editSessionId: null }),
   setUserName: (name) => set({ userName: name.trim() }),
-  completeOnboarding: (name) => set({ userName: name.trim(), onboarded: true, introCourseCompleted: true }),
+  // Stamping the version here is what makes a fresh install skip the release
+  // notes: the user starts level with the current build rather than behind it.
+  completeOnboarding: (name) => set({ userName: name.trim(), onboarded: true, introCourseCompleted: true, lastSeenVersion: APP_VERSION }),
   resetAll: () => {
     latestPlanRequest++;
     set({
@@ -1285,6 +1295,8 @@ export const useStore = create<S>()(persist((set) => ({
   // v11: projects become durable operational containers instead of task labels.
   // v12: deleted tasks get a `trashedAt` stamp — the trash is a 30-day window,
   //      not an unbounded holding pen that grows localStorage until writes fail.
+  // v14: stamp `lastSeenVersion` on existing installs so "what's new" has a
+  //      "before" to compare against instead of staying silent for ever.
   version: CURRENT_STORE_VERSION,
   migrate: migratePersistedState,
   // Wrapped storage: a full origin must surface as a warning, not as edits that
@@ -1326,6 +1338,7 @@ export const useStore = create<S>()(persist((set) => ({
     onboarded: s.onboarded,
     introCourseCompleted: s.introCourseCompleted,
     aiDisclaimerAcceptedAt: s.aiDisclaimerAcceptedAt,
+    lastSeenVersion: s.lastSeenVersion,
     lang: s.lang,
     schedulePrefs: s.schedulePrefs,
     generatedPlan: s.generatedPlan,

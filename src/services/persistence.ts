@@ -2,7 +2,7 @@ import type { LifeBlock, RecurringPattern } from '../types.ts';
 import { migrateLegacyProjects } from '../domain/projects.ts';
 import { fromLegacyPattern } from '../domain/recurrenceRule.ts';
 
-export const CURRENT_STORE_VERSION = 13;
+export const CURRENT_STORE_VERSION = 14;
 
 export const DEFAULT_LIFE_BLOCKS: LifeBlock[] = [
   { id:'sleep', label:'Sleep', emoji:'😴', color:'#6366f1', category:'essential', hoursPerDay:8, minHours:4, maxHours:14, recommended:8, enabled:true, flexible:false, fixedTime:'23:00', description:'Quality rest is the foundation of productivity' },
@@ -168,6 +168,13 @@ export function migratePersistedState(persisted: unknown, version: number, today
         };
       });
     }
+  }
+  // v14: "what's new" reads a version the store never recorded before. Without a
+  // stamp here an existing install would sit on null for ever — the panel would
+  // stay silent not just for this update but for every one after it. '0.0.0'
+  // says what is true: they are arriving from a build older than the notes.
+  if (version < 14 && next.onboarded && !next.lastSeenVersion) {
+    next.lastSeenVersion = '0.0.0';
   }
 
   return next;

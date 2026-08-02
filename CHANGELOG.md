@@ -7,6 +7,18 @@ This project uses Semantic Versioning (`MAJOR.MINOR.PATCH`). A version is raised
 Audit follow-up (`docs/FEATURE-AUDIT-2026-07-26.md`): critical defects, then the
 recurrence rework.
 
+### Help and feedback
+
+- "What's new" after an update: the release notes for this version, once, in
+  your language. Never on a first run — someone who has just installed the app
+  has no "before" to compare the changes against.
+- Writing to support, and reporting a bug with a technical block attached:
+  version, platform, language, storage state and how many tasks, sessions,
+  projects and habits exist. Counts, never content — what your tasks say stays
+  on the device. The block is on screen before it is sent, and can be copied on
+  its own if no mail app opens.
+- Share the app through the system sheet, or as text where there is no sheet.
+
 ### Task card polish
 
 - A task carrying relative reminders ("15 min before") now shows a bell like one
