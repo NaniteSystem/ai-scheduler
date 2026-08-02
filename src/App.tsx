@@ -9,6 +9,7 @@ import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { notesSince, shouldShowWhatsNew } from './domain/release';
 import { TITLE_MAX } from './domain/taskFields';
 import { parseDeepLink } from './domain/deepLink';
+import { useScrollMemory, scrollRootToTop } from './hooks/useScrollMemory';
 import { APP_VERSION } from './version';
 import { initReminderActionListener, syncReminders } from './utils/notifications';
 import { syncWidget } from './utils/widget';
@@ -242,6 +243,13 @@ export default function App(){
   useEffect(()=>{ initTimerActionListener(); initReminderActionListener(); },[]);
   useEffect(()=>{ if(store.pendingGoalId){ setSelectedGoalId(store.pendingGoalId); store.setPendingGoalId(null); } },[store.pendingGoalId]);
   const[selectedGoalId,setSelectedGoalId]=useState<string|null>(null);
+  // One key per screen (a goal's detail page is its own screen), used both for
+  // the page transition and for remembering where that screen was scrolled to.
+  const pageKey=activeView+(selectedGoalId?':'+selectedGoalId:'');
+  useScrollMemory(pageKey);
+  // K9: "press back again to leave" — armed by the first press at the root.
+  const exitArmedAt=useRef(0);
+  const [exitHint,setExitHint]=useState(false);
   const[qt,setQt]=useState('');
   const[listening,setListening]=useState(false);
   const[voiceError,setVoiceError]=useState<VoiceErrorCode|null>(null);
@@ -402,7 +410,13 @@ export default function App(){
         useStore.getState().setActiveView('dashboard');
         return;
       }
-      CapacitorApp.exitApp();
+      // K9: at the root screen, one back press is too easy to make by accident —
+      // it would throw away an unsaved thought. The second press within a couple
+      // of seconds is the deliberate one.
+      if(Date.now()-exitArmedAt.current<2500){ CapacitorApp.exitApp(); return; }
+      exitArmedAt.current=Date.now();
+      setExitHint(true);
+      window.setTimeout(()=>setExitHint(false),2200);
     }).then((h)=>{if(disposed)h.remove();else handle=h;});
     return ()=>{disposed=true;handle?.remove();};
   },[]);
@@ -526,7 +540,7 @@ export default function App(){
       </div>
 
       <AnimatePresence mode="wait">
-      <motion.div key={activeView+(selectedGoalId?':'+selectedGoalId:'')} initial={pageTransition.initial} animate={pageTransition.animate} exit={pageTransition.exit} transition={pageTransition.transition} className={`flex-1 ${activeView==='week'?'':'pb-[calc(env(safe-area-inset-bottom)+88px)] md:pb-0 '}${activeView === 'inbox' || activeView === 'architect' || activeView === 'planner' || activeView === 'habits' || activeView === 'week' ? 'overflow-hidden' : 'overflow-y-auto'}`}>
+      <motion.div key={pageKey} data-page={pageKey} initial={pageTransition.initial} animate={pageTransition.animate} exit={pageTransition.exit} transition={pageTransition.transition} className={`flex-1 ${activeView==='week'?'':'pb-[calc(env(safe-area-inset-bottom)+88px)] md:pb-0 '}${activeView === 'inbox' || activeView === 'architect' || activeView === 'planner' || activeView === 'habits' || activeView === 'week' ? 'overflow-hidden' : 'overflow-y-auto'}`}>
 
 {/* ═══════════════════ AI DAY ARCHITECT ═══════════════════ */}
 {activeView==='architect'&&<AIScheduler onBack={()=>store.setActiveView('planner')}/>}
@@ -1082,6 +1096,20 @@ export default function App(){
         )}
       </AnimatePresence>
 
+      {/* ═══ EXIT HINT (K9) ═══
+          Sits above the bottom bar, where the thumb that just pressed Back is. */}
+      <AnimatePresence>
+        {exitHint&&(
+          <motion.div key="exit-hint" role="status" initial={{opacity:0,y:8}} animate={{opacity:1,y:0}} exit={{opacity:0}} transition={{duration:0.18}}
+            className="absolute inset-x-0 z-[60] flex justify-center pointer-events-none px-4"
+            style={{bottom:'calc(env(safe-area-inset-bottom) + 92px)'}}>
+            <div className="glass rounded-full border border-[var(--border)] px-4 py-2 text-[12px] font-medium text-[var(--text)]" style={{boxShadow:'var(--shadow-md)'}}>
+              {t('nav.exitHint')}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* ═══ STORAGE FAILURE ═══
           Persistence stopped working. Everything still looks normal on screen,
           so this has to be loud: without it the next launch quietly rolls back
@@ -1125,8 +1153,15 @@ export default function App(){
           {(()=>{
             const navBtn=(id:AppView,label:string,Ic:React.ComponentType<{className?:string;strokeWidth?:number}>)=>{
               const a=bottomNavActiveView===id;
+              // K3: tapping the tab you are already on scrolls back to the top
+              // rather than doing nothing at all.
               return (
-                <button key={id} onClick={()=>{store.setActiveView(id);setSelectedGoalId(null);setOverviewChild(false);}}
+                <button key={id} onClick={()=>{
+                  // Only when this really is the screen on show: inside a child
+                  // screen the same tab still has to mean "back to the hub".
+                  if(activeView===id&&!selectedGoalId&&!overviewChild){scrollRootToTop(pageKey);return;}
+                  store.setActiveView(id);setSelectedGoalId(null);setOverviewChild(false);
+                }}
                   className={`relative flex-1 min-w-0 min-h-[56px] rounded-[18px] flex flex-col items-center justify-center gap-1 transition-colors ${a?'text-[var(--primary)] bg-[var(--primary)]/8':'text-[var(--text-mute)] active:text-[var(--text)]'}`}>
                   <Ic className="w-[22px] h-[22px] shrink-0" strokeWidth={a?2.5:2}/>
                   {/* N6/N7: at a large system text size the labels would otherwise

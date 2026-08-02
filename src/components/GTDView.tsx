@@ -1383,6 +1383,9 @@ type TriageDestination = 'today' | 'other' | 'next-action' | 'inbox' | 'schedule
 
 const SWIPE_HINT_KEY = 'nebulla-swipe-hint-dismissed';
 
+/** How many task cards to mount at once (K21/T2); more arrive as you scroll. */
+const LIST_PAGE = 60;
+
 export function GTDView({ onBack }: { onBack?: () => void }) {
   const tr = useT();
   const dfLocale = useDateLocale();
@@ -1413,6 +1416,8 @@ export function GTDView({ onBack }: { onBack?: () => void }) {
   // Q19: long lists are easy to fall down and tedious to climb back up.
   const scrollRef = useRef<HTMLDivElement>(null);
   const [scrolled, setScrolled] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(LIST_PAGE);
+  const moreRef = useRef<HTMLDivElement>(null);
   // Only count what actually narrows the list, so the badge never claims a
   // filter is on when the view is showing everything.
   const activeFilterCount = [
@@ -1542,6 +1547,24 @@ export function GTDView({ onBack }: { onBack?: () => void }) {
   const overdueSplit = (gtdFilter === 'today' || gtdFilter === 'next-action') && filtered.some(t => isOverdue(t)) && filtered.some(t => !isOverdue(t));
   const overdueInList = filtered.filter(t => isOverdue(t));
   const listed = overdueSplit ? [...overdueInList, ...filtered.filter(t => !isOverdue(t))] : filtered;
+  // K21/T2: a backlog of a thousand tasks used to mount a thousand animated
+  // cards before the first one could be read. Render a screenful at a time and
+  // extend as the end approaches — the list still scrolls as one list, but the
+  // work is proportional to what has actually been looked at.
+  const shown = listed.slice(0, visibleCount);
+  // Grow the rendered slice as its end comes into view, and start over whenever
+  // the list itself changes — a new filter should not inherit the old depth.
+  useEffect(() => { setVisibleCount(LIST_PAGE); }, [gtdFilter, searchQuery, activeContext, priorityFilter, tagFilter, viewMode]);
+  useEffect(() => {
+    const sentinel = moreRef.current;
+    if (!sentinel) return;
+    const io = new IntersectionObserver(
+      entries => { if (entries.some(e => e.isIntersecting)) setVisibleCount(n => n + LIST_PAGE); },
+      { root: scrollRef.current, rootMargin: '600px 0px' },
+    );
+    io.observe(sentinel);
+    return () => io.disconnect();
+  }, [visibleCount, listed.length]);
   const doneTasks = gtdTasks.filter(t => t.status === 'done');
   const todayFocusTasks = gtdTasks.filter(t => hasTodayFocus(t, todayDate) && isOpen(t));
   const inboxCount = gtdTasks.filter(t => t.status === 'inbox').length;
@@ -1829,6 +1852,7 @@ export function GTDView({ onBack }: { onBack?: () => void }) {
       {/* Content Area */}
       <div
         ref={scrollRef}
+        data-scroll-root
         onScroll={event => setScrolled((event.target as HTMLDivElement).scrollTop > 600)}
         className="relative flex-1 overflow-y-auto px-4 md:px-8 py-4 md:py-6 max-w-5xl mx-auto w-full space-y-4"
         onTouchStart={onViewTouchStart}
@@ -2112,7 +2136,7 @@ export function GTDView({ onBack }: { onBack?: () => void }) {
 
         {viewMode === 'lists' && <div className="space-y-3">
           <AnimatePresence mode="popLayout" initial={false}>
-          {listed.map((task, idx) => (
+          {shown.map((task, idx) => (
             <motion.div
               key={task.id}
               layout
@@ -2121,7 +2145,7 @@ export function GTDView({ onBack }: { onBack?: () => void }) {
               exit={{ opacity: 0, scale: 0.95 }}
               transition={{ duration: 0.2 }}
             >
-            {(gtdFilter === 'scheduled' || gtdFilter === 'upcoming') && (idx === 0 || taskDateKey(task) !== taskDateKey(listed[idx - 1])) && (
+            {(gtdFilter === 'scheduled' || gtdFilter === 'upcoming') && (idx === 0 || taskDateKey(task) !== taskDateKey(shown[idx - 1])) && (
               <div className="flex items-center gap-2 pt-2 pb-3 first:pt-0">
                 <span className="text-[11px] font-bold text-[var(--text-dim)] uppercase tracking-wider">{dateGroupLabel(taskDateKey(task))}</span>
                 <span className="flex-1 h-px bg-[var(--border)]" />
@@ -2129,7 +2153,7 @@ export function GTDView({ onBack }: { onBack?: () => void }) {
             )}
             {/* B14: late work gets its own heading rather than sitting mixed in
                 with today's, where it reads as just another item. */}
-            {overdueSplit && (idx === 0 || isOverdue(task) !== isOverdue(listed[idx - 1])) && (
+            {overdueSplit && (idx === 0 || isOverdue(task) !== isOverdue(shown[idx - 1])) && (
               <div className="flex items-center gap-2 pt-2 pb-3 first:pt-0">
                 <span className={`text-[11px] font-bold uppercase tracking-wider ${isOverdue(task) ? 'text-red-400' : 'text-[var(--text-dim)]'}`}>
                   {isOverdue(task) ? tr('gtd.overdueN', { n: overdueInList.length }) : tr('gtd.dueNow')}
@@ -2143,6 +2167,11 @@ export function GTDView({ onBack }: { onBack?: () => void }) {
             </motion.div>
           ))}
           </AnimatePresence>
+          {visibleCount < listed.length && (
+            <div ref={moreRef} aria-hidden="true" className="h-12 grid place-items-center text-[11px] text-[var(--text-dim)]">
+              {tr('gtd.loadingMore')}
+            </div>
+          )}
         </div>}
 
         {viewMode === 'lists' && filtered.length === 0 && gtdFilter !== 'today' && (

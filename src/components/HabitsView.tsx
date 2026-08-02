@@ -125,7 +125,7 @@ export function HabitsView({ onBack }: { onBack?: () => void }) {
   };
 
   return (
-    <div className="flex flex-col h-full w-full bg-[var(--bg)] overflow-y-auto">
+    <div data-scroll-root className="flex flex-col h-full w-full bg-[var(--bg)] overflow-y-auto">
       <div className="px-4 md:px-10 py-6 md:py-8 max-w-[820px] w-full mx-auto space-y-6 pb-24">
         <div className="flex flex-wrap items-end justify-between gap-3 anim-fade">
           <div>
