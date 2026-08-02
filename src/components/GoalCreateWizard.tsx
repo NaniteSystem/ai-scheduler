@@ -141,11 +141,11 @@ export function GoalCreateWizard() {
             <div className="space-y-4">
               <div>
                 <label className="block text-[13px] font-bold text-[var(--text)] mb-2">{t('gw.intentLabel')}</label>
-                <input autoFocus value={intent} onChange={(e) => setIntent(e.target.value)} placeholder={t('gw.intentPlaceholder')} className={fld} />
+                <input autoFocus value={intent} onChange={(e) => setIntent(e.target.value)} placeholder={t('gw.intentPlaceholder')} aria-label={t('gw.intentLabel')} className={fld} />
               </div>
               <div>
                 <label className="block text-[13px] font-bold text-[var(--text)] mb-2">{t('gd.subtitle')}</label>
-                <input value={manualSub} onChange={(e) => setManualSub(e.target.value)} placeholder={t('gw.intentPlaceholder')} className={fld} />
+                <input value={manualSub} onChange={(e) => setManualSub(e.target.value)} placeholder={t('gw.intentPlaceholder')} aria-label={t('gd.subtitle')} className={fld} />
               </div>
               <div>
                 <label className="block text-[13px] font-bold text-[var(--text)] mb-2">{t('gw.category')}</label>
@@ -165,7 +165,7 @@ export function GoalCreateWizard() {
           {step === 'intent' && (
             <div className="space-y-3">
               <label className="block text-[13px] font-bold text-[var(--text)]">{t('gw.intentLabel')}</label>
-              <textarea autoFocus rows={3} value={intent} onChange={(e) => setIntent(e.target.value)} placeholder={t('gw.intentPlaceholder')} className={`${fld} resize-none`} />
+              <textarea autoFocus rows={3} value={intent} onChange={(e) => setIntent(e.target.value)} placeholder={t('gw.intentPlaceholder')} aria-label={t('gw.intentLabel')} className={`${fld} resize-none`} />
             </div>
           )}
 
@@ -195,7 +195,7 @@ export function GoalCreateWizard() {
               {questions.map((q, i) => (
                 <div key={i} className="space-y-1.5">
                   <label className="block text-[12px] text-[var(--text)]">{q}</label>
-                  <input value={answers[i] || ''} onChange={(e) => setAnswers((a) => a.map((v, j) => (j === i ? e.target.value : v)))} className={fld} />
+                  <input value={answers[i] || ''} onChange={(e) => setAnswers((a) => a.map((v, j) => (j === i ? e.target.value : v)))} aria-label={q} className={fld} />
                 </div>
               ))}
             </div>

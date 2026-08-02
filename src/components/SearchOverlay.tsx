@@ -100,7 +100,7 @@ export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () =>
         <div onClick={e => e.stopPropagation()} className="pointer-events-auto mx-auto w-full max-w-[560px] rounded-[24px] bg-[var(--surface)] border border-[var(--border)] overflow-hidden anim-sheet" style={{ boxShadow: 'var(--shadow-lg)' }}>
           <div className="flex items-center gap-3 px-4 h-14 border-b border-[var(--border)]">
             <Search className="w-[18px] h-[18px] text-[var(--text-dim)] shrink-0" />
-            <input ref={inputRef} value={q} onChange={e => setQ(e.target.value)}
+            <input ref={inputRef} value={q} onChange={e => setQ(e.target.value)} aria-label={t('search.placeholder')}
               onKeyDown={e => { if (e.key === 'Escape') onClose(); }}
               placeholder={t('search.placeholder')}
               className="flex-1 bg-transparent text-[15px] text-[var(--text)] placeholder:text-[var(--text-mute)] focus:outline-none" />

@@ -76,6 +76,7 @@ export function ArchiveView({ onBack }: { onBack?: () => void }) {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[var(--text-dim)]" />
           <input
             value={q}
+            aria-label={t('archive.search')}
             onChange={(e) => setQ(e.target.value)}
             placeholder={t('archive.search')}
             className="w-full h-10 pl-10 pr-4 rounded-xl bg-[var(--surface)] border border-[var(--border)] text-[13px] text-[var(--text)] focus:outline-none focus:border-[var(--border)] transition-colors"

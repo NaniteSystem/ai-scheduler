@@ -172,16 +172,17 @@ export function TimerLauncher() {
           {mode === 'countdown' && (
             <div className="mb-4">
               <div className="flex items-center justify-center gap-4 mb-3">
-                <button onClick={() => setMinutes((v) => Math.max(1, v - 5))} className="w-11 h-11 rounded-2xl grid place-items-center bg-[var(--surface-2)] text-[var(--text)] active:scale-90 transition-transform"><Minus className="w-5 h-5" /></button>
+                <button onClick={() => setMinutes((v) => Math.max(1, v - 5))} aria-label={`${tr('common.decrease')} — ${tr('timer.minutes')}`} className="w-11 h-11 rounded-2xl grid place-items-center bg-[var(--surface-2)] text-[var(--text)] active:scale-90 transition-transform"><Minus className="w-5 h-5" /></button>
                 <div className="text-center min-w-[88px]">
                   <div className="text-[34px] font-bold text-[var(--text)] mono leading-none tabular-nums">{minutes}</div>
                   <div className="text-[10px] text-[var(--text-dim)] uppercase tracking-wider mt-1">{tr('timer.minutes')}</div>
                 </div>
-                <button onClick={() => setMinutes((v) => Math.min(180, v + 5))} className="w-11 h-11 rounded-2xl grid place-items-center bg-[var(--surface-2)] text-[var(--text)] active:scale-90 transition-transform"><Plus className="w-5 h-5" /></button>
+                <button onClick={() => setMinutes((v) => Math.min(180, v + 5))} aria-label={`${tr('common.increase')} — ${tr('timer.minutes')}`} className="w-11 h-11 rounded-2xl grid place-items-center bg-[var(--surface-2)] text-[var(--text)] active:scale-90 transition-transform"><Plus className="w-5 h-5" /></button>
               </div>
               <div className="flex justify-center gap-2">
                 {PRESETS.map((p) => (
-                  <button key={p} onClick={() => setMinutes(p)}
+                  <button key={p} onClick={() => setMinutes(p)} aria-pressed={minutes === p}
+                    aria-label={`${p} ${tr('timer.minutes')}`}
                     className={`h-8 px-4 rounded-full text-[12px] font-bold transition-colors ${minutes === p ? 'bg-[var(--primary)] text-white' : 'bg-[var(--surface-2)] text-[var(--text-dim)] hover:text-[var(--text)]'}`}>{p}m</button>
                 ))}
               </div>
@@ -208,7 +209,7 @@ function TimerLinkPicker({ value, onChange, tasks, sessions, habits }: { value: 
   return <div className="mb-4 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-3">
     <div className="flex items-center justify-between gap-2 mb-2"><span className="text-[11px] font-bold text-[var(--text-dim)] uppercase tracking-wider">{tr('timer.relatedTo')}</span><button onClick={() => chooseKind(null)} className="text-[11px] font-semibold text-[var(--primary)]">{tr('timer.noLink')}</button></div>
     <div className="grid grid-cols-3 gap-1.5 mb-2">{([['task',tr('timer.task')],['session',tr('timer.session')],['habit',tr('timer.habit')]] as const).map(([id,label])=><button key={id} onClick={()=>chooseKind(id)} className={`h-8 rounded-lg text-[11px] font-bold transition-colors ${kind===id?'bg-[var(--surface)] text-[var(--primary)] shadow-sm':'text-[var(--text-dim)]'}`}>{label}</button>)}</div>
-    {kind && <select value={value.linkId || ''} onChange={e=>{const item=options.find(o=>o.id===e.target.value); onChange({linkType:kind,linkId:item?.id||null,label:item?.label||''});}} className="w-full h-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-[12px] text-[var(--text)] outline-none"><option value="">{tr('timer.chooseItem')}</option>{options.map(o=><option key={o.id} value={o.id}>{o.label}</option>)}</select>}
+    {kind && <select value={value.linkId || ''} aria-label={tr('timer.relatedTo')} onChange={e=>{const item=options.find(o=>o.id===e.target.value); onChange({linkType:kind,linkId:item?.id||null,label:item?.label||''});}} className="w-full h-10 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-[12px] text-[var(--text)] outline-none"><option value="">{tr('timer.chooseItem')}</option>{options.map(o=><option key={o.id} value={o.id}>{o.label}</option>)}</select>}
   </div>;
 }
 

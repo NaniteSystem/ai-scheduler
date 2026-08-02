@@ -7,6 +7,24 @@ This project uses Semantic Versioning (`MAJOR.MINOR.PATCH`). A version is raised
 Audit follow-up (`docs/FEATURE-AUDIT-2026-07-26.md`): critical defects, then the
 recurrence rework.
 
+### Accessibility and localization
+
+- Every form field in the app now says what it is to a screen reader. Around
+  forty of them — task title, dates, duration, tags, notes, goal and habit
+  editors, the session editor, the AI schedule times — announced as nothing but
+  "edit box" before, and a placeholder disappears the moment you type.
+- Buttons whose whole label was a symbol now carry the meaning: "P1" is
+  "Priority 1", the four "A" buttons are text sizes with their percentage, snooze
+  and day-start options name the setting they belong to, and the day strip reads
+  as a date rather than "M 27".
+- Every editor is a proper dialog: announced as one, named after its own title,
+  with a labelled close button.
+- Large system text no longer breaks navigation. At 200% the bottom bar pushed
+  "Profile" off the screen and the calendar clipped Month and Year out of reach;
+  both now fit or scroll.
+- The profile editing panel was English regardless of the chosen language, with a
+  leftover "123" in one field. It is translated like everything else.
+
 ### Help and feedback
 
 - "What's new" after an update: the release notes for this version, once, in

@@ -570,7 +570,10 @@ export function ScheduleView({ ws, days, sessions, goals, weekOffset, store, goa
         {/* Row 2: mode toggle + new session */}
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="flex items-center gap-2 min-w-0">
-            <div className="inline-flex w-fit max-w-full items-center p-0.5 rounded-lg bg-[var(--surface)] border border-[var(--border)] overflow-hidden">
+            {/* Scrolls rather than clips: at a large text size the four modes no
+                longer fit, and `overflow-hidden` made Month and Year unreachable
+                instead of merely cramped (N6/N7). */}
+            <div className="inline-flex w-fit max-w-full items-center p-0.5 rounded-lg bg-[var(--surface)] border border-[var(--border)] overflow-x-auto">
               {MODE_LABELS.map(m => (
                 <button key={m.id} onClick={() => setMode(m.id)}
                   className={`hity h-9 px-3 rounded-md text-[11px] font-bold transition-all whitespace-nowrap ${mode === m.id ? 'bg-[var(--border)] text-[var(--text)]' : 'text-[var(--text-dim)] hover:text-[var(--text)]'}`}>
@@ -698,6 +701,7 @@ export function ScheduleView({ ws, days, sessions, goals, weekOffset, store, goa
                   const tdy = isToday(d);
                   return (
                     <button key={d.toISOString()} onClick={() => setDayOffset(differenceInCalendarDays(d, today))}
+                      aria-label={format(d, 'EEEE d MMMM', { locale })} aria-pressed={sel}
                       className="flex flex-col items-center gap-1 py-1 rounded-lg hover:bg-[var(--surface-2)] transition-colors">
                       <span className={`text-[10px] font-bold uppercase ${sel ? 'text-[var(--primary)]' : 'text-[var(--text-dim)]'}`}>{format(d, 'EEEEE', { locale })}</span>
                       <span className={`w-7 h-7 grid place-items-center rounded-full text-[13px] font-bold transition-colors ${sel ? 'bg-[var(--primary)] text-white' : tdy ? 'text-[var(--primary)]' : 'text-[var(--text)]'}`}>{format(d, 'd')}</span>
@@ -1183,7 +1187,7 @@ function CreateSessionModal({ draft, setDraft, days, goals, sessions, weekStarts
           {/* Title + autocomplete */}
           <div className="relative">
             <label className="block text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-wider mb-2">{tr('sched.titleField')}</label>
-            <input autoFocus value={draft.title}
+            <input autoFocus value={draft.title} aria-label={tr('sched.titleField')}
               onChange={e => { upd({ title: e.target.value, sourceId: undefined }); setShowSug(e.target.value.trim().length > 0); }}
               onFocus={() => setShowSug(draft.title.trim().length > 0)}
               onBlur={() => setTimeout(() => setShowSug(false), 150)}
@@ -1403,15 +1407,15 @@ function CreateSessionModal({ draft, setDraft, days, goals, sessions, weekStarts
           <div className="space-y-3 pt-1">
             <div className="flex items-center gap-2 rounded-xl bg-[var(--surface)] border border-[var(--border)] px-3 focus-within:border-[var(--border)]">
               <MapPin className="w-4 h-4 text-[var(--text-dim)] shrink-0" />
-              <input value={draft.location} onChange={e => upd({ location: e.target.value })} placeholder={tr('sched.location')}
+              <input value={draft.location} onChange={e => upd({ location: e.target.value })} placeholder={tr('sched.location')} aria-label={tr('sched.location')}
                 className="flex-1 h-11 bg-transparent text-[14px] text-[var(--text)] placeholder:text-[var(--text-dim)] focus:outline-none" />
             </div>
             <div className="flex items-center gap-2 rounded-xl bg-[var(--surface)] border border-[var(--border)] px-3 focus-within:border-[var(--border)]">
               <LinkIcon className="w-4 h-4 text-[var(--text-dim)] shrink-0" />
-              <input value={draft.url} onChange={e => upd({ url: e.target.value })} placeholder="URL" inputMode="url"
+              <input value={draft.url} onChange={e => upd({ url: e.target.value })} placeholder="URL" aria-label="URL" inputMode="url"
                 className="flex-1 h-11 bg-transparent text-[14px] text-[var(--text)] placeholder:text-[var(--text-dim)] focus:outline-none" />
             </div>
-            <textarea value={draft.description} onChange={e => upd({ description: e.target.value })} placeholder={tr('sched.note')} rows={2}
+            <textarea value={draft.description} onChange={e => upd({ description: e.target.value })} placeholder={tr('sched.note')} aria-label={tr('sched.note')} rows={2}
               className="w-full rounded-xl bg-[var(--surface)] border border-[var(--border)] px-3 py-2.5 text-[14px] text-[var(--text)] placeholder:text-[var(--text-dim)] focus:outline-none focus:border-[var(--border)] resize-none" />
           </div>
           </>)}

@@ -230,7 +230,7 @@ function HabitGroupsDrawer({ onClose, onDeleted }: { onClose: () => void; onDele
       <div className="card p-4 mb-5">
         <label className="block text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-wider mb-2">{editingId ? tr('habits.editGroup') : tr('habits.newGroup')}</label>
         <div className="flex gap-2">
-          <input value={name} onChange={event => setName(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') save(); }} placeholder={tr('habits.groupNamePlaceholder')} className="flex-1 min-w-0 h-11 rounded-xl bg-[var(--surface)] border border-[var(--border)] px-4 text-[14px] text-[var(--text)] placeholder:text-[var(--text-dim)] focus:outline-none focus:border-[var(--primary)]" />
+          <input value={name} onChange={event => setName(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') save(); }} placeholder={tr('habits.groupNamePlaceholder')} aria-label={editingId ? tr('habits.editGroup') : tr('habits.newGroup')} className="flex-1 min-w-0 h-11 rounded-xl bg-[var(--surface)] border border-[var(--border)] px-4 text-[14px] text-[var(--text)] placeholder:text-[var(--text-dim)] focus:outline-none focus:border-[var(--primary)]" />
           <button onClick={save} disabled={!name.trim()} className="h-11 px-4 rounded-xl bg-[var(--primary)] text-white text-[12px] font-bold disabled:opacity-40">{editingId ? tr('common.save') : tr('common.add')}</button>
           {editingId && <button onClick={clearForm} aria-label={tr('common.cancel')} className="w-11 h-11 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-dim)] grid place-items-center"><X className="w-4 h-4" /></button>}
         </div>
@@ -500,12 +500,14 @@ export function HabitModal({ habit, onClose }: { habit: Habit | null; onClose: (
           </div>
           <div className="flex-1">
             <label className={lbl}>{tr('habits.name')}</label>
-            <input value={title} onChange={e => setTitle(e.target.value)} placeholder={tr('habits.namePlaceholder')} className={field} />
+            <input value={title} onChange={e => setTitle(e.target.value)} placeholder={tr('habits.namePlaceholder')} aria-label={tr('habits.name')} className={field} />
           </div>
         </div>
 
-        {/* Emoji picker strip */}
-        <div className="flex gap-1.5 overflow-x-auto pb-1.5 -mx-1 px-1">
+        {/* Emoji picker strip. Named as a group rather than labelling twenty
+            emoji one by one: the emoji is its own label, the group says what
+            choosing one is for (N1). */}
+        <div role="group" aria-label={tr('habits.marker')} className="flex gap-1.5 overflow-x-auto pb-1.5 -mx-1 px-1">
           {EMOJI_SUGGESTIONS.map(e => (
             <button key={e} onClick={() => setEmoji(e)} className={`shrink-0 w-10 h-10 rounded-xl grid place-items-center text-[19px] border transition-all ${emoji === e ? 'border-[var(--primary)] bg-[var(--primary)]/10' : 'border-[var(--border)] bg-[var(--surface)] hover:border-[var(--primary)]/40'}`}>{e}</button>
           ))}
@@ -574,7 +576,7 @@ export function HabitModal({ habit, onClose }: { habit: Habit | null; onClose: (
           {recurrence === 'everyN' && (
             <div className="mt-2 flex items-center gap-2">
               <span className="text-[12px] text-[var(--text-dim)]">{tr('habits.intervalDays')}</span>
-              <input type="number" min={2} value={intervalDays} onChange={e => setIntervalDays(parseInt(e.target.value) || 2)} className="w-20 h-9 rounded-lg bg-[var(--surface)] border border-[var(--border)] px-3 text-[13px] text-[var(--text)] mono focus:outline-none focus:border-[var(--border)]" />
+              <input type="number" min={2} value={intervalDays} onChange={e => setIntervalDays(parseInt(e.target.value) || 2)} aria-label={tr('habits.intervalDays')} className="w-20 h-9 rounded-lg bg-[var(--surface)] border border-[var(--border)] px-3 text-[13px] text-[var(--text)] mono focus:outline-none focus:border-[var(--border)]" />
             </div>
           )}
           {recurrence === 'timesPerWeek' && (
@@ -596,11 +598,11 @@ export function HabitModal({ habit, onClose }: { habit: Habit | null; onClose: (
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className={lbl}>{tr('habits.target')}</label>
-            <input type="number" min={1} value={targetCount} onChange={e => setTargetCount(parseInt(e.target.value) || 1)} className={`${field} mono`} />
+            <input type="number" min={1} value={targetCount} onChange={e => setTargetCount(parseInt(e.target.value) || 1)} aria-label={tr('habits.target')} className={`${field} mono`} />
           </div>
           <div>
             <label className={lbl}>{tr('habits.unit')}</label>
-            <input value={unit} onChange={e => setUnit(e.target.value)} placeholder={tr('habits.unitPlaceholder')} className={field} />
+            <input value={unit} onChange={e => setUnit(e.target.value)} placeholder={tr('habits.unitPlaceholder')} aria-label={tr('habits.unit')} className={field} />
           </div>
         </div>
 

@@ -142,7 +142,7 @@ export function Onboarding() {
               <p className="text-[14px] text-[var(--text-dim)] mt-2 leading-relaxed">{t('onb.subtitle')}</p>
               <div className="w-full text-left mt-8">
                 <label className="block text-[11px] font-bold text-[var(--text-dim)] uppercase tracking-widest mb-2">{t('onb.yourName')}</label>
-                <input autoFocus value={name} onChange={e => setName(e.target.value)}
+                <input autoFocus value={name} onChange={e => setName(e.target.value)} aria-label={t('onb.yourName')}
                   onKeyDown={e => { if (e.key === 'Enter' && name.trim()) next(); }}
                   placeholder={t('onb.placeholder')} maxLength={40}
                   className="w-full h-12 rounded-xl bg-[var(--surface)] border border-[var(--border)] px-4 text-[15px] text-[var(--text)] placeholder:text-[var(--text-mute)] focus:outline-none focus:border-[var(--primary)] transition-colors" />

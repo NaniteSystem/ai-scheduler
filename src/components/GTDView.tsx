@@ -510,6 +510,7 @@ function TaskCard({ task, compact: forceCompact = false, selecting = false, sele
                 <div className="flex gap-1 px-1.5 py-1.5">
                   {([1, 2, 3, 4] as Priority[]).map(pr => (
                     <button key={pr} onClick={() => runMoreAction(() => useStore.getState().updateTask(task.id, { priority: pr }))}
+                      aria-label={`${tr('gtd.priority')} ${pr}`} aria-pressed={task.priority === pr}
                       className={`flex-1 h-8 rounded-lg text-[11px] font-bold transition-colors ${task.priority === pr ? 'ring-1 ring-inset' : 'hover:opacity-80'}`}
                       style={{ color: PRIORITY_CONFIG[pr].color, background: PRIORITY_CONFIG[pr].bg, ...(task.priority === pr ? { boxShadow: `inset 0 0 0 1.5px ${PRIORITY_CONFIG[pr].color}` } : {}) }}>
                       {PRIORITY_CONFIG[pr].label}
@@ -615,6 +616,7 @@ function QuickCaptureBar({ onAdd }: { onAdd?: () => void }) {
           value={input}
           onChange={e => handleChange(e.target.value)}
           onKeyDown={e => e.key === 'Enter' && submit()}
+          aria-label={tr('gtd.captureLabel')}
           placeholder={tr('gtd.capturePlaceholder')}
           className="flex-1 bg-transparent text-[13px] text-[var(--text)] placeholder:text-[var(--text-dim)] focus:outline-none"
         />
@@ -784,7 +786,7 @@ function TaskComments({ task }: { task: GTDTask }) {
           <div key={comment.id} className="rounded-lg bg-[var(--surface-2)] border border-[var(--border)] p-2.5">
             {editingId === comment.id ? (
               <div className="flex gap-1.5">
-                <input value={editText} autoFocus onChange={e => setEditText(e.target.value)}
+                <input value={editText} autoFocus onChange={e => setEditText(e.target.value)} aria-label={tr('gtd.editComment')}
                   onKeyDown={e => {
                     if (e.key === 'Enter') { updateComment(task.id, comment.id, editText); setEditingId(null); }
                     if (e.key === 'Escape') setEditingId(null);
@@ -956,7 +958,7 @@ function EditTaskForm({ task }: { task: GTDTask }) {
             </div>
           )}
           <input value={title} onChange={e => setTitle(clampText(e.target.value, TITLE_MAX))} maxLength={TITLE_MAX}
-            aria-invalid={titleEmpty} aria-describedby={`task-title-help-${task.id}`}
+            aria-label={tr('gtd.taskTitle')} aria-invalid={titleEmpty} aria-describedby={`task-title-help-${task.id}`}
             className={`w-full bg-transparent text-[var(--text)] text-[16px] font-semibold focus:outline-none border-b pb-2 ${titleEmpty ? 'border-red-400' : 'border-[var(--border)]'}`}
             placeholder={tr('gtd.taskTitle')} />
           <div id={`task-title-help-${task.id}`} className="flex items-center justify-between gap-2 -mt-3">
@@ -974,7 +976,7 @@ function EditTaskForm({ task }: { task: GTDTask }) {
               <label className="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-wider block mb-1.5">{tr('gtd.priority')}</label>
               <div className="flex gap-1.5">
                 {([1,2,3,4] as Priority[]).map(p => (
-                  <button key={p} onClick={() => setPriority(p)} className={`h-7 px-2.5 rounded-lg text-[11px] font-bold border transition-all ${priority===p ? 'border-transparent' : 'border-[var(--border)] text-[var(--text-dim)] hover:text-[var(--text)]'}`} style={priority===p?{background:PRIORITY_CONFIG[p].bg,color:PRIORITY_CONFIG[p].color,borderColor:PRIORITY_CONFIG[p].color+'50'}:{}}>
+                  <button key={p} onClick={() => setPriority(p)} aria-label={`${tr('gtd.priority')} ${p}`} aria-pressed={priority===p} className={`h-7 px-2.5 rounded-lg text-[11px] font-bold border transition-all ${priority===p ? 'border-transparent' : 'border-[var(--border)] text-[var(--text-dim)] hover:text-[var(--text)]'}`} style={priority===p?{background:PRIORITY_CONFIG[p].bg,color:PRIORITY_CONFIG[p].color,borderColor:PRIORITY_CONFIG[p].color+'50'}:{}}>
                     {PRIORITY_CONFIG[p].label}
                   </button>
                 ))}
@@ -993,8 +995,8 @@ function EditTaskForm({ task }: { task: GTDTask }) {
           {/* Row 2: Due Date + Duration + Context */}
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-wider block mb-1.5">{tr('gtd.dueDate')}</label>
-              <input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} className="w-full h-8 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[11px] text-[var(--text)] px-2 focus:outline-none" />
+              <label htmlFor={`task-due-${task.id}`} className="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-wider block mb-1.5">{tr('gtd.dueDate')}</label>
+              <input id={`task-due-${task.id}`} type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} className="w-full h-8 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[11px] text-[var(--text)] px-2 focus:outline-none" />
               <div className="flex gap-1 mt-1.5 flex-wrap">
                 {([[tr('common.today'), 0], [tr('common.tomorrow'), 1], [tr('gtd.nextWeek'), 7]] as [string, number][]).map(([label, off]) => {
                   const d = new Date(); d.setDate(d.getDate() + off);
@@ -1012,8 +1014,8 @@ function EditTaskForm({ task }: { task: GTDTask }) {
               )}
             </div>
             <div>
-              <label className="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-wider block mb-1.5">{tr('gtd.durationMin')}</label>
-              <input type="number" value={duration||''} onChange={e => setDuration(Number(e.target.value))} placeholder="30" className="w-full h-8 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[11px] text-[var(--text)] px-2 focus:outline-none" />
+              <label htmlFor={`task-duration-${task.id}`} className="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-wider block mb-1.5">{tr('gtd.durationMin')}</label>
+              <input id={`task-duration-${task.id}`} type="number" value={duration||''} onChange={e => setDuration(Number(e.target.value))} placeholder="30" className="w-full h-8 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[11px] text-[var(--text)] px-2 focus:outline-none" />
               {/* Read-only: the timer owns this number, so an editable field
                   would only let the estimate and the record drift apart. */}
               {!!task.actualMinutes && (
@@ -1048,8 +1050,8 @@ function EditTaskForm({ task }: { task: GTDTask }) {
               </p>
             </div>
             <div>
-              <label className="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-wider block mb-1.5">{tr('gtd.scheduledDate')}</label>
-              <input type="date" value={scheduledDate} onChange={e => setScheduledDate(e.target.value)} className="w-full h-8 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[11px] text-[var(--text)] px-2 focus:outline-none" />
+              <label htmlFor={`task-scheduled-${task.id}`} className="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-wider block mb-1.5">{tr('gtd.scheduledDate')}</label>
+              <input id={`task-scheduled-${task.id}`} type="date" value={scheduledDate} onChange={e => setScheduledDate(e.target.value)} className="w-full h-8 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[11px] text-[var(--text)] px-2 focus:outline-none" />
             </div>
           </div>
 
@@ -1072,8 +1074,8 @@ function EditTaskForm({ task }: { task: GTDTask }) {
 
           {/* Tags */}
           <div>
-            <label className="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-wider block mb-1.5">{tr('gtd.tags')}</label>
-            <input value={tagsStr} onChange={e => setTagsStr(e.target.value)} placeholder={tr('gtd.tagsPlaceholder')} className="w-full h-8 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[11px] text-[var(--text)] px-2 focus:outline-none placeholder:text-[var(--text-dim)]" />
+            <label htmlFor={`task-tags-${task.id}`} className="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-wider block mb-1.5">{tr('gtd.tags')}</label>
+            <input id={`task-tags-${task.id}`} value={tagsStr} onChange={e => setTagsStr(e.target.value)} placeholder={tr('gtd.tagsPlaceholder')} className="w-full h-8 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[11px] text-[var(--text)] px-2 focus:outline-none placeholder:text-[var(--text-dim)]" />
           </div>
 
           {/* Energy */}
@@ -1157,15 +1159,15 @@ function EditTaskForm({ task }: { task: GTDTask }) {
               ))}
             </div>
             <div className="flex gap-2">
-              <input value={newSub} onChange={e => setNewSub(e.target.value)} onKeyDown={e => e.key==='Enter'&&addSub()} placeholder={tr('gtd.addSubtask')} className="flex-1 h-7 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[11px] text-[var(--text)] px-2 focus:outline-none" />
+              <input value={newSub} onChange={e => setNewSub(e.target.value)} onKeyDown={e => e.key==='Enter'&&addSub()} aria-label={tr('gtd.addSubtask')} placeholder={tr('gtd.addSubtask')} className="flex-1 h-7 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[11px] text-[var(--text)] px-2 focus:outline-none" />
               <button onClick={addSub} aria-label={tr('gtd.addSubtask')} className="h-7 px-2 rounded-lg bg-[var(--border)] text-[var(--text-dim)] hover:text-[var(--text)]"><Plus className="w-3.5 h-3.5" /></button>
             </div>
           </div>
 
           {/* Notes */}
           <div>
-            <label className="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-wider block mb-1.5">{tr('gtd.notes')}</label>
-            <textarea value={notes} onChange={e => setNotes(clampText(e.target.value, NOTES_MAX))} maxLength={NOTES_MAX} rows={3} placeholder={tr('gtd.notesPlaceholder')} className="w-full rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[11px] text-[var(--text)] px-3 py-2 focus:outline-none resize-none placeholder:text-[var(--text-dim)]" />
+            <label htmlFor={`task-notes-${task.id}`} className="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-wider block mb-1.5">{tr('gtd.notes')}</label>
+            <textarea id={`task-notes-${task.id}`} value={notes} onChange={e => setNotes(clampText(e.target.value, NOTES_MAX))} maxLength={NOTES_MAX} rows={3} placeholder={tr('gtd.notesPlaceholder')} className="w-full rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[11px] text-[var(--text)] px-3 py-2 focus:outline-none resize-none placeholder:text-[var(--text-dim)]" />
             {textLength(notes) >= NOTES_MAX - 200 && (
               <div className={`text-[10px] mono text-right mt-1 ${textLength(notes) >= NOTES_MAX ? 'text-red-400' : 'text-[var(--text-dim)]'}`}>{textLength(notes)}/{NOTES_MAX}</div>
             )}
@@ -1727,7 +1729,7 @@ export function GTDView({ onBack }: { onBack?: () => void }) {
           {/* Search */}
           <div className="flex-1 flex items-center gap-2 h-10 rounded-xl bg-[var(--surface)] border border-[var(--border)] px-4 focus-within:border-[var(--border)] transition-colors">
             <Search className="w-4 h-4 text-[var(--text-dim)]" />
-            <input value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder={tr('gtd.searchPlaceholder')} className="flex-1 bg-transparent text-[13px] text-[var(--text)] placeholder:text-[var(--text-dim)] focus:outline-none" />
+            <input value={searchQuery} onChange={e => setSearchQuery(e.target.value)} aria-label={tr('gtd.searchPlaceholder')} placeholder={tr('gtd.searchPlaceholder')} className="flex-1 bg-transparent text-[13px] text-[var(--text)] placeholder:text-[var(--text-dim)] focus:outline-none" />
             {searchQuery && <button onClick={() => setSearchQuery('')} className="text-[var(--text-dim)] hover:text-[var(--text)]"><X className="w-3.5 h-3.5" /></button>}
           </div>
 
@@ -1792,7 +1794,9 @@ export function GTDView({ onBack }: { onBack?: () => void }) {
                 const active = priorityFilter === p;
                 const label = p === 'all' ? tr('gtd.priorityAll') : `P${p}`;
                 return (
-                  <button key={p} onClick={() => setPriorityFilter(p)} className={`h-8 px-3 rounded-lg text-[11px] font-bold border shrink-0 ${active ? 'bg-[var(--surface-2)] text-[var(--text)] border-[var(--border)]' : 'border-transparent text-[var(--text-dim)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]'}`}>
+                  <button key={p} onClick={() => setPriorityFilter(p)} aria-pressed={active}
+                    aria-label={p === 'all' ? tr('gtd.priorityAll') : `${tr('gtd.priority')} ${p}`}
+                    className={`h-8 px-3 rounded-lg text-[11px] font-bold border shrink-0 ${active ? 'bg-[var(--surface-2)] text-[var(--text)] border-[var(--border)]' : 'border-transparent text-[var(--text-dim)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]'}`}>
                     {label}
                   </button>
                 );
@@ -2250,16 +2254,17 @@ function DoTaskModal() {
               {mode === 'countdown' ? (
                 <div>
                   <div className="flex items-center justify-center gap-4 mb-3">
-                    <button onClick={() => setMinutes(v => Math.max(5, v - 5))} className="w-11 h-11 rounded-2xl grid place-items-center bg-[var(--surface-2)] text-[var(--text)] active:scale-90 transition-transform"><Minus className="w-5 h-5" /></button>
+                    <button onClick={() => setMinutes(v => Math.max(5, v - 5))} aria-label={`${tr('common.decrease')} — ${tr('timer.minutes')}`} className="w-11 h-11 rounded-2xl grid place-items-center bg-[var(--surface-2)] text-[var(--text)] active:scale-90 transition-transform"><Minus className="w-5 h-5" /></button>
                     <div className="text-center min-w-[88px]">
                       <div className="text-[34px] font-bold text-[var(--text)] mono leading-none tabular-nums">{minutes}</div>
                       <div className="text-[10px] text-[var(--text-dim)] uppercase tracking-wider mt-1">{tr('timer.minutes')}</div>
                     </div>
-                    <button onClick={() => setMinutes(v => Math.min(180, v + 5))} className="w-11 h-11 rounded-2xl grid place-items-center bg-[var(--surface-2)] text-[var(--text)] active:scale-90 transition-transform"><Plus className="w-5 h-5" /></button>
+                    <button onClick={() => setMinutes(v => Math.min(180, v + 5))} aria-label={`${tr('common.increase')} — ${tr('timer.minutes')}`} className="w-11 h-11 rounded-2xl grid place-items-center bg-[var(--surface-2)] text-[var(--text)] active:scale-90 transition-transform"><Plus className="w-5 h-5" /></button>
                   </div>
                   <div className="flex justify-center gap-2 flex-wrap">
                     {TIMER_PRESETS.map((p) => (
-                      <button key={p} onClick={() => setMinutes(p)}
+                      <button key={p} onClick={() => setMinutes(p)} aria-pressed={minutes === p}
+                        aria-label={`${p} ${tr('timer.minutes')}`}
                         className={`h-8 px-4 rounded-full text-[12px] font-bold transition-colors ${minutes === p ? 'bg-[var(--primary)] text-white' : 'bg-[var(--surface-2)] text-[var(--text-dim)] hover:text-[var(--text)]'}`}>{p}m</button>
                     ))}
                   </div>

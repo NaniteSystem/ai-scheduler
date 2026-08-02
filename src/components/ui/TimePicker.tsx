@@ -53,7 +53,10 @@ export function TimePicker({ value, onChange, label }: { value: number; onChange
 
   return (
     <>
+      {/* Without the caller's label the trigger announces as a bare "09:00",
+          which says nothing about which time it sets (N1). */}
       <button type="button" onClick={() => setOpen(true)}
+        aria-label={label ? `${label} ${pad(h)}:${pad(m)}` : undefined}
         className="w-full h-11 rounded-xl bg-[var(--surface)] border border-[var(--border)] px-4 flex items-center justify-between text-[14px] text-[var(--text)] mono hover:border-[var(--border)] transition-colors">
         <span>{pad(h)}:{pad(m)}</span>
         <Clock className="w-4 h-4 text-[var(--text-dim)]" />

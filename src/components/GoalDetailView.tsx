@@ -461,11 +461,11 @@ export function GoalDetailView({ goal, onBack }: { goal: Goal; onBack: () => voi
             <div className="card p-4">
               <div className="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-widest mb-2.5 flex items-center gap-2"><Plus className="w-3.5 h-3.5" /> {tr('gd.addSessionToGoal')}</div>
               <div className="flex flex-col sm:flex-row gap-2">
-                <input value={newTitle} onChange={e => setNewTitle(e.target.value)} onKeyDown={e => e.key === 'Enter' && addBacklogSession()}
+                <input value={newTitle} onChange={e => setNewTitle(e.target.value)} onKeyDown={e => e.key === 'Enter' && addBacklogSession()} aria-label={tr('gd.sessionTitlePlaceholder')}
                   placeholder={tr('gd.sessionTitlePlaceholder')}
                   className="flex-1 h-10 rounded-xl bg-[var(--surface)] border border-[var(--border)] px-3 text-[13px] text-[var(--text)] placeholder:text-[var(--text-dim)] focus:outline-none focus:border-[var(--border)]" />
                 <div className="flex gap-2">
-                  <input type="number" min={15} step={15} value={newDur} onChange={e => setNewDur(parseInt(e.target.value) || 60)}
+                  <input type="number" min={15} step={15} value={newDur} onChange={e => setNewDur(parseInt(e.target.value) || 60)} aria-label={tr('gd.minutesTitle')}
                     className="w-20 h-10 rounded-xl bg-[var(--surface)] border border-[var(--border)] px-3 text-[13px] text-[var(--text)] mono focus:outline-none focus:border-[var(--border)]" title={tr('gd.minutesTitle')} />
                   <button onClick={addBacklogSession} disabled={!newTitle.trim()}
                     className="h-10 px-4 rounded-xl bg-[var(--primary)] text-white text-[12px] font-bold disabled:opacity-40 flex items-center gap-1.5 hover:bg-[var(--primary)] transition-colors"><Plus className="w-4 h-4" />{tr('common.add')}</button>
@@ -653,11 +653,11 @@ export function GoalDetailView({ goal, onBack }: { goal: Goal; onBack: () => voi
                     <Plus className="w-3 h-3 text-[var(--text-dim)]" />
                   </div>
                   <div className="card p-3 border-dashed flex flex-col sm:flex-row gap-2">
-                    <input value={mlTitle} onChange={e => setMlTitle(e.target.value)} onKeyDown={e => e.key === 'Enter' && addMs()}
+                    <input value={mlTitle} onChange={e => setMlTitle(e.target.value)} onKeyDown={e => e.key === 'Enter' && addMs()} aria-label={tr('gd.milestoneTitle')}
                       placeholder={tr('gd.milestoneTitle')}
                       className="flex-1 h-9 rounded-lg bg-[var(--surface)] border border-[var(--border)] px-3 text-[13px] text-[var(--text)] placeholder:text-[var(--text-dim)] focus:outline-none focus:border-[var(--border)]" />
                     <div className="flex gap-2">
-                      <input type="number" min={1} value={mlTarget} onChange={e => setMlTarget(parseInt(e.target.value) || 1)}
+                      <input type="number" min={1} value={mlTarget} onChange={e => setMlTarget(parseInt(e.target.value) || 1)} aria-label={tr('gd.milestoneTarget')}
                         title={tr('gd.milestoneTarget')}
                         className="w-16 h-9 rounded-lg bg-[var(--surface)] border border-[var(--border)] px-2 text-[13px] text-[var(--text)] mono focus:outline-none focus:border-[var(--border)]" />
                       <button onClick={addMs} disabled={!mlTitle.trim()}
@@ -906,11 +906,11 @@ function EditGoalModal({ goal, onClose, onDeleted }: { goal: Goal; onClose: () =
         <div className="p-6 space-y-5 flex-1 overflow-y-auto">
           <div>
             <label className={lbl}>{tr('gd.name')}</label>
-            <input autoFocus value={title} onChange={e => setTitle(e.target.value)} placeholder={tr('gd.goalNamePlaceholder')} className={field} />
+            <input autoFocus value={title} onChange={e => setTitle(e.target.value)} placeholder={tr('gd.goalNamePlaceholder')} aria-label={tr('gd.name')} className={field} />
           </div>
           <div>
             <label className={lbl}>{tr('gd.subtitle')}</label>
-            <input value={subtitle} onChange={e => setSubtitle(e.target.value)} placeholder={tr('gd.subtitlePlaceholder')} className={field} />
+            <input value={subtitle} onChange={e => setSubtitle(e.target.value)} placeholder={tr('gd.subtitlePlaceholder')} aria-label={tr('gd.subtitle')} className={field} />
           </div>
           <div>
             <label className={lbl}>{tr('gd.category')}</label>
@@ -920,16 +920,16 @@ function EditGoalModal({ goal, onClose, onDeleted }: { goal: Goal; onClose: () =
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className={lbl}>{tr('gd.totalHours')}</label>
-              <input type="number" min="0" step="1" value={estimatedHours} onChange={e => setEstimatedHours(Number(e.target.value))} className={field} />
+              <input type="number" min="0" step="1" value={estimatedHours} onChange={e => setEstimatedHours(Number(e.target.value))} aria-label={tr('gd.totalHours')} className={field} />
             </div>
             <div>
               <label className={lbl}>{tr('gd.weeklyHours')}</label>
-              <input type="number" min="0.5" step="0.5" value={weeklyHours} onChange={e => setWeeklyHours(Number(e.target.value))} className={field} />
+              <input type="number" min="0.5" step="0.5" value={weeklyHours} onChange={e => setWeeklyHours(Number(e.target.value))} aria-label={tr('gd.weeklyHours')} className={field} />
             </div>
           </div>
           <div>
             <label className={lbl}>{tr('gd.deadline')}</label>
-            <input type="date" value={deadline} onChange={e => { setDeadline(e.target.value); if (!e.target.value && completionType === 'date') setCompletionType('hours'); }} className={field} />
+            <input type="date" value={deadline} onChange={e => { setDeadline(e.target.value); if (!e.target.value && completionType === 'date') setCompletionType('hours'); }} aria-label={tr('gd.deadline')} className={field} />
           </div>
           <div>
             <label className={lbl}>{tr('gd.priority')}</label>

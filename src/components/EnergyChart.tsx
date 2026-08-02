@@ -4,6 +4,8 @@ import { useT } from '../i18n';
 import { format, startOfWeek, endOfWeek, startOfMonth, endOfMonth, startOfYear, endOfYear } from 'date-fns';
 
 const PERIODS = [['day', 'chart.day'], ['week', 'chart.week'], ['month', 'chart.month'], ['year', 'chart.year']] as const;
+// The visible label is one letter to fit the strip; screen readers get the word.
+const PERIOD_NAMES = { day: 'sched.mode.day', week: 'sched.mode.week', month: 'sched.mode.month', year: 'sched.mode.year' } as const;
 type Period = typeof PERIODS[number][0];
 
 /** Time-per-task breakdown (done sessions) as a donut, with day/week/month/year toggle. */
@@ -52,7 +54,7 @@ export function EnergyChart() {
         <span className="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-widest">{t('dash.timeOnTasks')}</span>
         <div className="flex gap-0.5 bg-[var(--surface)] border border-[var(--border)] rounded-lg p-0.5">
           {PERIODS.map(([p, labelKey]) => (
-            <button key={p} onClick={() => setPeriod(p)}
+            <button key={p} onClick={() => setPeriod(p)} aria-pressed={period === p} aria-label={t(PERIOD_NAMES[p])}
               className={`min-w-[40px] h-10 rounded-md text-[12px] font-bold transition-all ${period === p ? 'bg-[var(--primary)] text-white' : 'text-[var(--text-dim)] hover:text-[var(--text)]'}`}>
               {t(labelKey)}
             </button>
@@ -65,7 +67,7 @@ export function EnergyChart() {
       ) : (
         <div className="flex items-center gap-4">
           <div className="relative shrink-0" style={{ width: 72, height: 72 }}>
-            <svg width={72} height={72} className="-rotate-90">
+            <svg width={72} height={72} className="-rotate-90" aria-hidden="true" focusable="false">
               <circle cx={36} cy={36} r={R} fill="none" stroke="var(--border)" strokeWidth={8} />
               {segs.map((s, i) => (
                 <circle key={i} cx={36} cy={36} r={R} fill="none" stroke={s.color} strokeWidth={8}

@@ -127,7 +127,7 @@ export function AIPlanner() {
             {hasAi && (
               <div className="anim-fade anim-delay-2">
                 <div className="text-[11px] font-bold text-[var(--text-dim)] uppercase tracking-widest mb-3">{t('planner.wishes')}</div>
-                <textarea value={wishes} onChange={e => setWishes(e.target.value)} rows={2} maxLength={500}
+                <textarea value={wishes} onChange={e => setWishes(e.target.value)} rows={2} maxLength={500} aria-label={t('planner.wishes')}
                   placeholder={t('planner.wishesPh')}
                   className="w-full rounded-2xl bg-[var(--surface)] border border-[var(--border)] px-4 py-3 text-[13px] text-[var(--text)] placeholder:text-[var(--text-mute)] focus:outline-none focus:border-[var(--primary)] resize-none transition-colors" />
               </div>

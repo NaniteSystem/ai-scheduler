@@ -332,6 +332,7 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
         <div className="flex gap-2">
           <input
             value={name}
+            aria-label={t('settings.nameLabel')}
             onChange={e => setName(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') saveName(); }}
             maxLength={40}
@@ -468,6 +469,7 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
             {SNOOZE_MINUTES.map(m => (
               <button key={m} onClick={() => setNotifPrefs({ snoozeMinutes: m })}
                 aria-pressed={notifPrefs.snoozeMinutes === m}
+                aria-label={`${t('settings.snooze')}: ${t('common.minutesN', { n: m })}`}
                 className={`hity flex-1 h-10 rounded-xl text-[12px] font-bold border transition-all ${notifPrefs.snoozeMinutes === m
                   ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
                   : 'bg-[var(--surface)] text-[var(--text-dim)] border-[var(--border)]'}`}>
@@ -508,6 +510,7 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
             {[0, 1, 3, 7].map(days => (
               <button key={days} onClick={() => setNotifPrefs({ deadlineWarningDays: days })}
                 aria-pressed={notifPrefs.deadlineWarningDays === days}
+                aria-label={`${t('settings.deadlineWarning')}: ${days === 0 ? t('settings.deadlineOff') : t('settings.deadlineDays', { n: days })}`}
                 className={`hity flex-1 h-10 rounded-xl text-[11px] font-bold border transition-all ${notifPrefs.deadlineWarningDays === days
                   ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
                   : 'bg-[var(--surface)] text-[var(--text-dim)] border-[var(--border)]'}`}>
@@ -592,9 +595,12 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
         {/* M7 */}
         <div className="my-4 h-px bg-[var(--border)]" />
         <div className="text-[12px] text-[var(--text)] font-medium mb-2">{t('settings.textSize')}</div>
+        {/* The visible "A" is the whole point of the control; the label is what
+            makes it mean something to a screen reader (N1). */}
         <div className="flex gap-2">
           {FONT_SCALES.map(scale => (
             <button key={scale} onClick={() => store.setUiPref('fontScale', scale)} aria-pressed={ui.fontScale === scale}
+              aria-label={`${t('settings.textSize')} ${Math.round(scale * 100)}%`}
               className={`flex-1 h-10 rounded-xl border font-bold transition-all ${ui.fontScale === scale ? 'bg-[var(--primary)] text-white border-[var(--primary)]' : 'bg-[var(--surface)] text-[var(--text-dim)] border-[var(--border)]'}`}
               style={{ fontSize: `${11 * scale}px` }}>
               A
@@ -683,6 +689,7 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
         <div className="flex gap-2 flex-wrap">
           {[0, 3, 4, 5, 6].map(hour => (
             <button key={hour} onClick={() => store.setUiPref('dayStartHour', hour)} aria-pressed={ui.dayStartHour === hour}
+              aria-label={`${t('settings.dayStart')} ${hour === 0 ? t('settings.dayStartMidnight') : `${String(hour).padStart(2, '0')}:00`}`}
               className={`h-9 px-3 rounded-lg text-[11px] font-bold border transition-all mono ${ui.dayStartHour === hour ? 'bg-[var(--primary)] text-white border-[var(--primary)]' : 'bg-[var(--surface)] text-[var(--text-dim)] border-[var(--border)]'}`}>
               {hour === 0 ? t('settings.dayStartMidnight') : `${String(hour).padStart(2, '0')}:00`}
             </button>
@@ -759,7 +766,7 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
               {t('tags.renamePrompt', { name: renaming.name })}
             </label>
             <div className="flex gap-2">
-              <input value={renaming.value} autoFocus
+              <input value={renaming.value} autoFocus aria-label={t('tags.renamePrompt', { name: renaming.name })}
                 onChange={e => setRenaming({ ...renaming, value: e.target.value })}
                 onKeyDown={e => {
                   if (e.key === 'Enter') { store.renameTag(renaming.name, renaming.value); setRenaming(null); }

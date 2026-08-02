@@ -53,7 +53,7 @@ function LifeSlider({ block }: { block: LifeBlock }) {
               <div className="absolute h-1.5 rounded-full" style={{ width: `${pct}%`, background: block.color }} />
               {/* recommended marker */}
               <div className="absolute w-0.5 h-3 bg-[var(--primary)]/50" style={{ left: `${((block.recommended-block.minHours)/(block.maxHours-block.minHours))*100}%` }} />
-              <input type="range" min={block.minHours} max={block.maxHours} step={0.25} value={block.hoursPerDay}
+              <input type="range" min={block.minHours} max={block.maxHours} step={0.25} value={block.hoursPerDay} aria-label={block.label}
                 onChange={e => updateLifeBlock(block.id, { hoursPerDay: Number(e.target.value) })}
                 className="absolute inset-0 w-full opacity-0 cursor-pointer" />
               <div className="absolute w-4 h-4 rounded-full bg-white border-2 shadow-lg pointer-events-none" style={{ left: `calc(${pct}% - 8px)`, borderColor: block.color }} />
@@ -100,10 +100,10 @@ function CommitmentEditor({ initial, onSave, onCancel }: { initial: FixedCommitm
   return (
     <div className="rounded-2xl border border-[var(--primary)]/30 bg-[var(--surface)] p-4 space-y-3">
       <div className="flex gap-2">
-        <input autoFocus value={title} onChange={e => setTitle(e.target.value)} maxLength={40} placeholder={t('arch.commitTitlePh')}
+        <input autoFocus value={title} onChange={e => setTitle(e.target.value)} maxLength={40} placeholder={t('arch.commitTitlePh')} aria-label={t('arch.commitTitlePh')}
           className="flex-1 h-10 px-3 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-[13px] text-[var(--text)] placeholder:text-[var(--text-mute)] focus:outline-none focus:border-[var(--primary)]" />
       </div>
-      <div className="flex gap-1.5 flex-wrap">
+      <div role="group" aria-label={t('arch.commitTitlePh')} className="flex gap-1.5 flex-wrap">
         {EMOJI_PICKS.map(e => (
           <button key={e} onClick={() => setEmoji(e)} className={`w-9 h-9 rounded-xl grid place-items-center text-[17px] border transition-all ${emoji === e ? 'border-[var(--primary)] bg-[var(--primary)]/15' : 'border-[var(--border)] bg-[var(--surface-2)]'}`}>{e}</button>
         ))}
@@ -115,9 +115,9 @@ function CommitmentEditor({ initial, onSave, onCancel }: { initial: FixedCommitm
         ))}
       </div>
       <div className="flex items-center gap-2">
-        <input type="time" value={start} onChange={e => setStart(e.target.value)} className="flex-1 h-9 px-2 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[12px] text-[var(--text)] focus:outline-none" />
+        <input type="time" value={start} onChange={e => setStart(e.target.value)} aria-label={t('sched.start')} className="flex-1 h-9 px-2 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[12px] text-[var(--text)] focus:outline-none" />
         <span className="text-[var(--text-dim)] text-[11px]">{t('arch.to')}</span>
-        <input type="time" value={end} onChange={e => setEnd(e.target.value)} className="flex-1 h-9 px-2 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[12px] text-[var(--text)] focus:outline-none" />
+        <input type="time" value={end} onChange={e => setEnd(e.target.value)} aria-label={t('sched.end')} className="flex-1 h-9 px-2 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[12px] text-[var(--text)] focus:outline-none" />
       </div>
       <div className="flex items-center justify-between">
         <span className="flex items-center gap-2 text-[12px] text-[var(--text)]"><Coffee className="w-4 h-4 text-amber-400" />{t('arch.workBreak')}</span>
@@ -125,9 +125,9 @@ function CommitmentEditor({ initial, onSave, onCancel }: { initial: FixedCommitm
       </div>
       {hasBreak && (
         <div className="flex items-center gap-2">
-          <input type="time" value={breakStart} onChange={e => setBreakStart(e.target.value)} className="flex-1 h-9 px-2 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[12px] text-[var(--text)] focus:outline-none" />
+          <input type="time" value={breakStart} onChange={e => setBreakStart(e.target.value)} aria-label={`${t('arch.workBreak')} — ${t('sched.start')}`} className="flex-1 h-9 px-2 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[12px] text-[var(--text)] focus:outline-none" />
           <span className="text-[var(--text-dim)] text-[11px]">{t('arch.to')}</span>
-          <input type="time" value={breakEnd} onChange={e => setBreakEnd(e.target.value)} className="flex-1 h-9 px-2 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[12px] text-[var(--text)] focus:outline-none" />
+          <input type="time" value={breakEnd} onChange={e => setBreakEnd(e.target.value)} aria-label={`${t('arch.workBreak')} — ${t('sched.end')}`} className="flex-1 h-9 px-2 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[12px] text-[var(--text)] focus:outline-none" />
         </div>
       )}
       <div className="flex gap-2 pt-1">
@@ -228,11 +228,11 @@ export function AIScheduler({ onBack }: { onBack: () => void }) {
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-2 text-[12px] text-[var(--text)]"><Sun className="w-4 h-4 text-amber-400" />{t('settings.wake')}</span>
-                  <input type="time" value={schedulePrefs.wakeTime} onChange={e=>updatePrefs({wakeTime:e.target.value})} className="h-8 px-2 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[12px] text-[var(--text)] focus:outline-none" />
+                  <input type="time" value={schedulePrefs.wakeTime} onChange={e=>updatePrefs({wakeTime:e.target.value})} aria-label={t('settings.wake')} className="h-8 px-2 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[12px] text-[var(--text)] focus:outline-none" />
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-2 text-[12px] text-[var(--text)]"><Moon className="w-4 h-4 text-indigo-400" />{t('settings.sleep')}</span>
-                  <input type="time" value={schedulePrefs.sleepTime} onChange={e=>updatePrefs({sleepTime:e.target.value})} className="h-8 px-2 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[12px] text-[var(--text)] focus:outline-none" />
+                  <input type="time" value={schedulePrefs.sleepTime} onChange={e=>updatePrefs({sleepTime:e.target.value})} aria-label={t('settings.sleep')} className="h-8 px-2 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[12px] text-[var(--text)] focus:outline-none" />
                 </div>
                 <div className="pt-1">
                   <span className="text-[11px] text-[var(--text-dim)] block mb-2">{t('arch.peak')}</span>
@@ -256,9 +256,9 @@ export function AIScheduler({ onBack }: { onBack: () => void }) {
                 {schedulePrefs.hasWork && (
                   <>
                     <div className="flex items-center gap-2">
-                      <input type="time" value={schedulePrefs.workStart} onChange={e=>updatePrefs({workStart:e.target.value})} className="flex-1 h-8 px-2 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[11px] text-[var(--text)] focus:outline-none" />
+                      <input type="time" value={schedulePrefs.workStart} onChange={e=>updatePrefs({workStart:e.target.value})} aria-label={`${t('arch.haveWork')} — ${t('sched.start')}`} className="flex-1 h-8 px-2 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[11px] text-[var(--text)] focus:outline-none" />
                       <span className="text-[var(--text-dim)] text-[11px]">{t('arch.to')}</span>
-                      <input type="time" value={schedulePrefs.workEnd} onChange={e=>updatePrefs({workEnd:e.target.value})} className="flex-1 h-8 px-2 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[11px] text-[var(--text)] focus:outline-none" />
+                      <input type="time" value={schedulePrefs.workEnd} onChange={e=>updatePrefs({workEnd:e.target.value})} aria-label={`${t('arch.haveWork')} — ${t('sched.end')}`} className="flex-1 h-8 px-2 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[11px] text-[var(--text)] focus:outline-none" />
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="flex items-center gap-2 text-[12px] text-[var(--text)]"><Coffee className="w-4 h-4 text-amber-400" />{t('arch.workBreak')}</span>
@@ -268,9 +268,9 @@ export function AIScheduler({ onBack }: { onBack: () => void }) {
                     {schedulePrefs.workBreakStart && (
                       <>
                         <div className="flex items-center gap-2">
-                          <input type="time" value={schedulePrefs.workBreakStart} onChange={e=>updatePrefs({workBreakStart:e.target.value})} className="flex-1 h-8 px-2 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[11px] text-[var(--text)] focus:outline-none" />
+                          <input type="time" value={schedulePrefs.workBreakStart} onChange={e=>updatePrefs({workBreakStart:e.target.value})} aria-label={`${t('arch.workBreak')} — ${t('sched.start')}`} className="flex-1 h-8 px-2 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[11px] text-[var(--text)] focus:outline-none" />
                           <span className="text-[var(--text-dim)] text-[11px]">{t('arch.to')}</span>
-                          <input type="time" value={schedulePrefs.workBreakEnd || '14:00'} onChange={e=>updatePrefs({workBreakEnd:e.target.value})} className="flex-1 h-8 px-2 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[11px] text-[var(--text)] focus:outline-none" />
+                          <input type="time" value={schedulePrefs.workBreakEnd || '14:00'} onChange={e=>updatePrefs({workBreakEnd:e.target.value})} aria-label={`${t('arch.workBreak')} — ${t('sched.end')}`} className="flex-1 h-8 px-2 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[11px] text-[var(--text)] focus:outline-none" />
                         </div>
                         <p className="text-[10px] text-[var(--text-dim)] leading-snug">{t('arch.workBreakNote')}</p>
                       </>

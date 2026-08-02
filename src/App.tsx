@@ -574,6 +574,7 @@ export default function App(){
         const today=isSameDay(d,_now);
         const sel=isSameDay(d,homeSelDate);
         return <button key={d.toISOString()} onClick={()=>setHomeDateStr(format(d,'yyyy-MM-dd'))}
+          aria-label={format(d,'EEEE d MMMM',{locale})} aria-pressed={sel}
           className={`shrink-0 w-[52px] h-[64px] rounded-2xl flex flex-col items-center justify-center gap-1 border transition-colors ${sel?'grad border-transparent text-white shadow-lg':today?'bg-[var(--surface)] border-[var(--primary)]/50 text-[var(--text-dim)]':'bg-[var(--surface)] border-[var(--border)] text-[var(--text-dim)]'}`}
           style={sel?{boxShadow:'var(--shadow-primary)'}:undefined}>
           <span className="text-[10px] font-bold uppercase tracking-wider">{format(d,'EEEEEE',{locale})}</span>
@@ -918,32 +919,32 @@ export default function App(){
   {/* ── Profile editing ── */}
   <section className="anim-fade anim-delay-2 tcard p-5 md:p-6 space-y-4">
     <div>
-      <div className="text-[11px] font-bold text-[var(--text-dim)] uppercase tracking-wider">Profile editing</div>
-      <p className="text-[12px] text-[var(--text-dim)] mt-1">Update how Nebulla personalizes planning, reviews and AI suggestions.</p>
+      <div className="text-[11px] font-bold text-[var(--text-dim)] uppercase tracking-wider">{t('profileEdit.title')}</div>
+      <p className="text-[12px] text-[var(--text-dim)] mt-1">{t('profileEdit.sub')}</p>
     </div>
     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-      <label className="grid gap-1.5 text-[12px] font-semibold text-[var(--text-dim)]">Display name
-        <input value={profileName} onChange={e=>setProfileName(e.target.value)} className="h-11 rounded-xl bg-[var(--surface)] border border-[var(--border)] px-3 text-[14px] text-[var(--text)] outline-none focus:border-[var(--primary)]" placeholder="123" />
+      <label className="grid gap-1.5 text-[12px] font-semibold text-[var(--text-dim)]">{t('profileEdit.name')}
+        <input value={profileName} onChange={e=>setProfileName(e.target.value)} className="h-11 rounded-xl bg-[var(--surface)] border border-[var(--border)] px-3 text-[14px] text-[var(--text)] outline-none focus:border-[var(--primary)]" />
       </label>
-      <label className="grid gap-1.5 text-[12px] font-semibold text-[var(--text-dim)]">Age
-        <input value={profileAge} onChange={e=>setProfileAge(e.target.value)} className="h-11 rounded-xl bg-[var(--surface)] border border-[var(--border)] px-3 text-[14px] text-[var(--text)] outline-none focus:border-[var(--primary)]" placeholder="Optional" />
+      <label className="grid gap-1.5 text-[12px] font-semibold text-[var(--text-dim)]">{t('profileEdit.age')}
+        <input value={profileAge} onChange={e=>setProfileAge(e.target.value)} className="h-11 rounded-xl bg-[var(--surface)] border border-[var(--border)] px-3 text-[14px] text-[var(--text)] outline-none focus:border-[var(--primary)]" placeholder={t('profileEdit.agePh')} />
       </label>
-      <label className="grid gap-1.5 text-[12px] font-semibold text-[var(--text-dim)]">Focus areas
-        <input value={profileFocus} onChange={e=>setProfileFocus(e.target.value)} className="h-11 rounded-xl bg-[var(--surface)] border border-[var(--border)] px-3 text-[14px] text-[var(--text)] outline-none focus:border-[var(--primary)]" placeholder="sport, work, learning" />
+      <label className="grid gap-1.5 text-[12px] font-semibold text-[var(--text-dim)]">{t('profileEdit.focus')}
+        <input value={profileFocus} onChange={e=>setProfileFocus(e.target.value)} className="h-11 rounded-xl bg-[var(--surface)] border border-[var(--border)] px-3 text-[14px] text-[var(--text)] outline-none focus:border-[var(--primary)]" placeholder={t('profileEdit.focusPh')} />
       </label>
-      <label className="grid gap-1.5 text-[12px] font-semibold text-[var(--text-dim)]">Current blockers
-        <input value={profileStruggles} onChange={e=>setProfileStruggles(e.target.value)} className="h-11 rounded-xl bg-[var(--surface)] border border-[var(--border)] px-3 text-[14px] text-[var(--text)] outline-none focus:border-[var(--primary)]" placeholder="procrastination, low energy" />
+      <label className="grid gap-1.5 text-[12px] font-semibold text-[var(--text-dim)]">{t('profileEdit.blockers')}
+        <input value={profileStruggles} onChange={e=>setProfileStruggles(e.target.value)} className="h-11 rounded-xl bg-[var(--surface)] border border-[var(--border)] px-3 text-[14px] text-[var(--text)] outline-none focus:border-[var(--primary)]" placeholder={t('profileEdit.blockersPh')} />
       </label>
-      <label className="grid gap-1.5 text-[12px] font-semibold text-[var(--text-dim)]">Sleep / energy notes
-        <input value={profileSleep} onChange={e=>setProfileSleep(e.target.value)} className="h-11 rounded-xl bg-[var(--surface)] border border-[var(--border)] px-3 text-[14px] text-[var(--text)] outline-none focus:border-[var(--primary)]" placeholder="6–8 hours, morning energy" />
+      <label className="grid gap-1.5 text-[12px] font-semibold text-[var(--text-dim)]">{t('profileEdit.sleep')}
+        <input value={profileSleep} onChange={e=>setProfileSleep(e.target.value)} className="h-11 rounded-xl bg-[var(--surface)] border border-[var(--border)] px-3 text-[14px] text-[var(--text)] outline-none focus:border-[var(--primary)]" placeholder={t('profileEdit.sleepPh')} />
       </label>
-      <label className="grid gap-1.5 text-[12px] font-semibold text-[var(--text-dim)]">Motivation source
-        <input value={profileSource} onChange={e=>setProfileSource(e.target.value)} className="h-11 rounded-xl bg-[var(--surface)] border border-[var(--border)] px-3 text-[14px] text-[var(--text)] outline-none focus:border-[var(--primary)]" placeholder="health, career, family" />
+      <label className="grid gap-1.5 text-[12px] font-semibold text-[var(--text-dim)]">{t('profileEdit.motivation')}
+        <input value={profileSource} onChange={e=>setProfileSource(e.target.value)} className="h-11 rounded-xl bg-[var(--surface)] border border-[var(--border)] px-3 text-[14px] text-[var(--text)] outline-none focus:border-[var(--primary)]" placeholder={t('profileEdit.motivationPh')} />
       </label>
     </div>
     <div className="flex items-center justify-between gap-3 pt-1">
-      <p className="text-[11px] text-[var(--text-dim)]">Use commas for multiple focus areas or blockers.</p>
-      <button onClick={saveProfile} disabled={!profileDirty||!profileName.trim()} className="h-10 px-5 rounded-xl bg-[var(--primary)] text-white font-bold text-[13px] disabled:opacity-40 disabled:cursor-not-allowed">Save profile</button>
+      <p className="text-[11px] text-[var(--text-dim)]">{t('profileEdit.hint')}</p>
+      <button onClick={saveProfile} disabled={!profileDirty||!profileName.trim()} className="h-10 px-5 rounded-xl bg-[var(--primary)] text-white font-bold text-[13px] disabled:opacity-40 disabled:cursor-not-allowed">{t('profileEdit.save')}</button>
     </div>
   </section>
 
@@ -1119,9 +1120,11 @@ export default function App(){
               const a=bottomNavActiveView===id;
               return (
                 <button key={id} onClick={()=>{store.setActiveView(id);setSelectedGoalId(null);setOverviewChild(false);}}
-                  className={`relative flex-1 min-h-[56px] rounded-[18px] flex flex-col items-center justify-center gap-1 transition-colors ${a?'text-[var(--primary)] bg-[var(--primary)]/8':'text-[var(--text-mute)] active:text-[var(--text)]'}`}>
-                  <Ic className="w-[22px] h-[22px]" strokeWidth={a?2.5:2}/>
-                  <span className="text-[10px] font-semibold leading-none">{label}</span>
+                  className={`relative flex-1 min-w-0 min-h-[56px] rounded-[18px] flex flex-col items-center justify-center gap-1 transition-colors ${a?'text-[var(--primary)] bg-[var(--primary)]/8':'text-[var(--text-mute)] active:text-[var(--text)]'}`}>
+                  <Ic className="w-[22px] h-[22px] shrink-0" strokeWidth={a?2.5:2}/>
+                  {/* N6/N7: at a large system text size the labels would otherwise
+                      widen the bar past the screen and push "Profile" out of reach. */}
+                  <span className="text-[10px] font-semibold leading-none max-w-full truncate px-0.5">{label}</span>
                   {a&&<motion.span layoutId="bottom-nav-dot" transition={{type:'spring',stiffness:500,damping:35}} className="absolute bottom-1.5 w-4 h-[3px] rounded-full bg-[var(--primary)]"/>}
                 </button>
               );
@@ -1157,6 +1160,7 @@ export default function App(){
           <div className="flex gap-2 mb-3">
             <input
               value={qt}
+              aria-label={t('create.title')}
               onChange={e=>setQt(e.target.value)}
               onKeyDown={e=>{if(e.key==='Enter')capture();if(e.key==='Escape')setCaptureOpen(false);}}
               placeholder={t('create.taskPlaceholder')}
@@ -1282,11 +1286,11 @@ export default function App(){
         <div className="space-y-4">
           <div>
             <label className="block text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-wider mb-2">{t('log.metric')}</label>
-            <input value={logMetric} onChange={e=>setLogMetric(e.target.value)} className="w-full h-11 rounded-xl bg-[var(--surface)] border border-[var(--border)] px-4 text-[14px] text-[var(--text)] focus:outline-none focus:border-[var(--primary)]"/>
+            <input value={logMetric} onChange={e=>setLogMetric(e.target.value)} aria-label={t('log.metric')} className="w-full h-11 rounded-xl bg-[var(--surface)] border border-[var(--border)] px-4 text-[14px] text-[var(--text)] focus:outline-none focus:border-[var(--primary)]"/>
           </div>
           <div>
             <label className="block text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-wider mb-2">{t('log.value')}</label>
-            <input type="number" value={logValue} onChange={e=>setLogValue(e.target.value)} className="w-full h-11 rounded-xl bg-[var(--surface)] border border-[var(--border)] px-4 text-[14px] text-[var(--text)] mono focus:outline-none focus:border-[var(--primary)]"/>
+            <input type="number" value={logValue} onChange={e=>setLogValue(e.target.value)} aria-label={t('log.value')} className="w-full h-11 rounded-xl bg-[var(--surface)] border border-[var(--border)] px-4 text-[14px] text-[var(--text)] mono focus:outline-none focus:border-[var(--primary)]"/>
           </div>
           <div>
             <label className="block text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-wider mb-2">{t('log.feeling')}</label>
@@ -1296,7 +1300,7 @@ export default function App(){
           </div>
           <div>
             <label className="block text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-wider mb-2">{t('sched.note')}</label>
-            <textarea value={logNotes} onChange={e=>setLogNotes(e.target.value)} rows={3} className="w-full rounded-xl bg-[var(--surface)] border border-[var(--border)] px-4 py-3 text-[14px] text-[var(--text)] focus:outline-none focus:border-[var(--primary)] resize-none"/>
+            <textarea value={logNotes} onChange={e=>setLogNotes(e.target.value)} rows={3} aria-label={t('sched.note')} className="w-full rounded-xl bg-[var(--surface)] border border-[var(--border)] px-4 py-3 text-[14px] text-[var(--text)] focus:outline-none focus:border-[var(--primary)] resize-none"/>
           </div>
           <div className="flex gap-2 pt-2 border-t border-[var(--border)]">
             <button onClick={()=>store.closeLog()} className="h-11 px-5 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-[13px] font-bold text-[var(--text)]">{t('common.cancel')}</button>
