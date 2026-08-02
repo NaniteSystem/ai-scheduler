@@ -51,6 +51,22 @@
                 android:resource="@xml/shortcuts" />
         </activity>
 
+        <!--
+          Exports leave through the share sheet, and a receiving app can only be
+          handed a content:// URI. The Share plugin builds one from exactly this
+          authority (packageName + ".fileprovider"); without the provider the
+          share throws instead of sharing.
+        -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
         <receiver
             android:name=".TodayWidgetProvider"
             android:exported="false"

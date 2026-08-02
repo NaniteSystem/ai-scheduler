@@ -11,12 +11,11 @@ import { ACCENTS, FONT_SCALES, SWIPE_ACTIONS } from '../domain/uiPrefs';
 import { useEffectiveTheme } from '../hooks/useEffectiveTheme';
 import { todayKey } from '../utils/today';
 import { parseIcs } from '../domain/icalendar';
-import { downloadCsv, downloadIcs, downloadMarkdown } from '../services/exportFile';
+import { downloadBackup, downloadCsv, downloadIcs, downloadMarkdown } from '../services/exportFile';
 import { createId } from '../domain/id';
 import { tasksFromCsv, toGTDTasks } from '../utils/importCsv';
 import {
   buildBackupPreview,
-  downloadBackup,
   inspectBackup,
   type BackupInspection,
   type BackupPreview,
@@ -263,12 +262,21 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
     }
   };
 
-  const exportBackup = () => {
+  // Reports what actually happened. It used to say "saved" the moment the click
+  // returned, which on Android was a lie: nothing had been written anywhere.
+  const exportBackup = async (): Promise<boolean> => {
+    setBusy('backup');
     try {
-      downloadBackup(store as unknown as Record<string, unknown>);
-      setImportMsg(t('settings.backupSaved')); setImportDetail('');
+      const result = await downloadBackup(store as unknown as Record<string, unknown>);
+      setImportDetail('');
+      setImportMsg(result === 'saved' ? t('settings.backupSaved')
+        : result === 'cancelled' ? '' : t('settings.exportFailed'));
+      return result === 'saved';
     } catch {
-      setImportMsg(t('settings.backupErr'));
+      setImportMsg(t('settings.exportFailed'));
+      return false;
+    } finally {
+      setBusy(null);
     }
   };
 
@@ -319,7 +327,10 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
   // second, easy-to-miss dialog to an already high-risk action.
   const confirmReset = () => askConfirm({
     title: t('settings.resetTitle'), message: t('settings.resetMsg'), confirmLabel: t('settings.reset'), danger: true,
-    onConfirm: () => { exportBackup(); resetAll(); },
+    // Erase only after the copy is genuinely out of the app. A failed or
+    // dismissed export used to be followed by the wipe regardless, which is the
+    // one order of events that loses everything.
+    onConfirm: async () => { if (await exportBackup()) resetAll(); },
   });
 
   return (
@@ -988,7 +999,7 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
         <p className="text-[12px] text-[var(--text-dim)] leading-relaxed mb-3">{t('settings.backupSub')}</p>
         <div className="grid grid-cols-2 gap-2">
           <input ref={backupRef} type="file" accept=".json,application/json" className="hidden" onChange={onBackupFile} />
-          <button onClick={exportBackup} className="h-10 rounded-xl bg-[var(--primary)]/10 border border-[var(--primary)]/25 text-[12px] font-bold text-[var(--primary)] flex items-center justify-center gap-1.5"><Download className="w-4 h-4" />{t('settings.export')}</button>
+          <button onClick={exportBackup} disabled={busy === 'backup'} aria-busy={busy === 'backup'} className="h-10 rounded-xl bg-[var(--primary)]/10 border border-[var(--primary)]/25 text-[12px] font-bold text-[var(--primary)] flex items-center justify-center gap-1.5 disabled:opacity-50">{busy === 'backup' ? <Spinner /> : <Download className="w-4 h-4" />}{t('settings.export')}</button>
           <button onClick={() => backupRef.current?.click()} className="h-10 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-[12px] font-bold text-[var(--text)] flex items-center justify-center gap-1.5"><Upload className="w-4 h-4" />{t('settings.import')}</button>
         </div>
         <div className="my-4 h-px bg-[var(--border)]" />

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Paths the FileProvider is allowed to hand out (H1/H14–H16).
+
+  Only the app's own cache, which is where an export is written before the share
+  sheet takes it: Directory.Cache in the Filesystem plugin is getCacheDir(). The
+  provider grants read access to one file at a time, for as long as the receiving
+  app needs it — nothing else in the app's storage is exposed.
+-->
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <cache-path name="exports" path="." />
+</paths>

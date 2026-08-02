@@ -801,13 +801,3 @@ export function parseBackup(text: string): BackupData {
   return inspectBackup(text).data;
 }
 
-export function downloadBackup(state: Record<string, unknown>): void {
-  const text = serializeBackup(state);
-  const blob = new Blob([text], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `nebulla-backup-${new Date().toISOString().slice(0, 10)}.json`;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
-}
