@@ -7,6 +7,47 @@ This project uses Semantic Versioning (`MAJOR.MINOR.PATCH`). A version is raised
 Audit follow-up (`docs/FEATURE-AUDIT-2026-07-26.md`): critical defects, then the
 recurrence rework.
 
+### Android integration
+
+- Nebulla appears in the share sheet: text or a link from any app opens the
+  capture field with it already there, so what the parser made of it can be
+  checked before anything is saved.
+- Long-press the launcher icon for capture, today and the calendar — plus
+  today's tasks, refreshed alongside the widget.
+- The predictive back gesture is enabled.
+
+### Navigation and long lists
+
+- Every screen remembers where it was scrolled to; tapping the tab you are
+  already on goes back to the top.
+- Leaving the app takes a second, deliberate back press.
+- Long lists render a screenful at a time and extend as you reach the end,
+  instead of mounting a thousand cards before the first can be read.
+- The bottom bar slides away while reading down a list and comes back the moment
+  you scroll up.
+- Swipe actions are yours to choose — complete, due today, due tomorrow,
+  someday, delete, or nothing at all — per direction.
+- The capture field shows which words it recognised as a date, tag, priority or
+  duration.
+
+### Privacy and security
+
+- A PIN with a keypad, asked for on launch and after time away — every time, or
+  after 1, 5 or 15 minutes. It keeps an unattended phone out of the app; it does
+  not encrypt what is stored, and the settings screen says so.
+- Tasks can be marked private: they stay off the home-screen widget and the
+  launcher shortcuts.
+- A privacy page written from what the code does, naming the one thing that
+  leaves the device: the text an AI request needs.
+
+### Reminders
+
+- A reminder you did not act on can come back, up to three times.
+- When Android is holding alarms back to save battery, the app says so and opens
+  the screen where that is changed.
+- Sound and vibration open Android's own channel settings, which is where they
+  actually live.
+
 ### Accessibility and localization
 
 - Every form field in the app now says what it is to a screen reader. Around
