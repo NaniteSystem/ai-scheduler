@@ -7,7 +7,7 @@ import { checkExactAlarms, ensureNotifPermission, requestExactAlarms } from '../
 import { REMINDER_OFFSETS, SNOOZE_MINUTES } from '../domain/reminders';
 import { collectTags } from '../domain/searchQuery';
 import { overdueCount } from '../domain/dayPlan';
-import { ACCENTS, FONT_SCALES } from '../domain/uiPrefs';
+import { ACCENTS, FONT_SCALES, SWIPE_ACTIONS } from '../domain/uiPrefs';
 import { useEffectiveTheme } from '../hooks/useEffectiveTheme';
 import { todayKey } from '../utils/today';
 import { parseIcs } from '../domain/icalendar';
@@ -607,6 +607,27 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
             </button>
           ))}
         </div>
+
+        {/* K18 — the gestures are muscle memory, so they are a preference
+            rather than something the app decides once for everyone. */}
+        <div className="my-4 h-px bg-[var(--border)]" />
+        <div className="text-[12px] text-[var(--text)] font-medium mb-1">{t('settings.swipes')}</div>
+        <p className="text-[11px] text-[var(--text-dim)] mb-2">{t('settings.swipesSub')}</p>
+        {([['swipeRight', 'settings.swipeRight'], ['swipeLeft', 'settings.swipeLeft']] as const).map(([pref, label]) => (
+          <div key={pref} className="mb-3 last:mb-0">
+            <div className="text-[11px] text-[var(--text-dim)] mb-1.5">{t(label)}</div>
+            <div className="flex gap-2 flex-wrap">
+              {SWIPE_ACTIONS.map(action => (
+                <button key={action} onClick={() => store.setUiPref(pref, action)}
+                  aria-pressed={ui[pref] === action}
+                  aria-label={`${t(label)}: ${t('settings.swipe.' + action)}`}
+                  className={`h-9 px-3 rounded-lg text-[11px] font-bold border transition-all ${ui[pref] === action ? 'bg-[var(--primary)] text-white border-[var(--primary)]' : 'bg-[var(--surface)] text-[var(--text-dim)] border-[var(--border)]'}`}>
+                  {t('settings.swipe.' + action)}
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
 
         {/* M8 */}
         <div className="my-4 h-px bg-[var(--border)]" />

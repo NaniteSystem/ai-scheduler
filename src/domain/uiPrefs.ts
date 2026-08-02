@@ -1,4 +1,4 @@
-import type { UiPrefs } from '../types.ts';
+import type { SwipeAction, UiPrefs } from '../types.ts';
 
 /**
  * Rules behind the appearance and formatting settings (section M).
@@ -19,7 +19,14 @@ export const DEFAULT_UI_PREFS: UiPrefs = {
   dateFormat: 'auto',
   startView: 'home',
   dayStartHour: 0,
+  // The gestures the app shipped with; changing the default would retrain
+  // fingers that already know what a swipe does.
+  swipeRight: 'complete',
+  swipeLeft: 'delete',
 };
+
+/** Every action a swipe can be bound to, in the order the settings list them. */
+export const SWIPE_ACTIONS: SwipeAction[] = ['complete', 'today', 'tomorrow', 'someday', 'delete', 'none'];
 
 /** Selectable accents (M6). Each carries a dark-theme variant, because a colour
  *  readable on white is rarely readable on near-black. */
@@ -51,8 +58,13 @@ export function normalizeUiPrefs(value: unknown): UiPrefs {
     startView: raw.startView === 'calendar' || raw.startView === 'manage' ? raw.startView : 'home',
     // A "day" starting at noon would be nonsense; the small hours are the point.
     dayStartHour: Number.isInteger(hour) && hour >= 0 && hour <= 6 ? hour : 0,
+    swipeRight: swipeAction(raw.swipeRight, 'complete'),
+    swipeLeft: swipeAction(raw.swipeLeft, 'delete'),
   };
 }
+
+const swipeAction = (value: unknown, fallback: SwipeAction): SwipeAction =>
+  SWIPE_ACTIONS.includes(value as SwipeAction) ? value as SwipeAction : fallback;
 
 const pad = (n: number) => String(n).padStart(2, '0');
 

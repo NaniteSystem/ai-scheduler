@@ -9,7 +9,8 @@ import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { notesSince, shouldShowWhatsNew } from './domain/release';
 import { TITLE_MAX } from './domain/taskFields';
 import { parseDeepLink } from './domain/deepLink';
-import { useScrollMemory, scrollRootToTop } from './hooks/useScrollMemory';
+import { CaptureField } from './components/ui/CaptureField';
+import { useScrollMemory, useNavAutoHide, scrollRootToTop } from './hooks/useScrollMemory';
 import { APP_VERSION } from './version';
 import { initReminderActionListener, syncReminders } from './utils/notifications';
 import { syncWidget } from './utils/widget';
@@ -247,6 +248,7 @@ export default function App(){
   // the page transition and for remembering where that screen was scrolled to.
   const pageKey=activeView+(selectedGoalId?':'+selectedGoalId:'');
   useScrollMemory(pageKey);
+  const navHidden=useNavAutoHide(pageKey);
   // K9: "press back again to leave" — armed by the first press at the root.
   const exitArmedAt=useRef(0);
   const [exitHint,setExitHint]=useState(false);
@@ -1148,7 +1150,9 @@ export default function App(){
       </AnimatePresence>
 
       {/* ═══════════════════ FLOATING BOTTOM NAV (mobile only; desktop uses top nav) ═══════════════════ */}
-      <div className="md:hidden absolute inset-x-0 bottom-0 z-40 px-3 pointer-events-none" style={{paddingBottom:'calc(env(safe-area-inset-bottom) + 12px)'}}>
+      {/* K11: slides out of the way while reading down a long list. */}
+      <div className="md:hidden absolute inset-x-0 bottom-0 z-40 px-3 pointer-events-none transition-transform duration-200"
+        style={{paddingBottom:'calc(env(safe-area-inset-bottom) + 12px)',transform:navHidden?'translateY(130%)':'none'}}>
         <nav className="glass relative flex items-end justify-around rounded-[24px] border border-[var(--border)] mx-auto w-full max-w-[460px] overflow-visible pointer-events-auto p-1" style={{boxShadow:'var(--shadow-md)'}}>
           {(()=>{
             const navBtn=(id:AppView,label:string,Ic:React.ComponentType<{className?:string;strokeWidth?:number}>)=>{
@@ -1200,13 +1204,13 @@ export default function App(){
           </div>
           {/* Quick task capture */}
           <div className="flex gap-2 mb-3">
-            <input
+            <CaptureField
               value={qt}
-              aria-label={t('create.title')}
-              onChange={e=>setQt(e.target.value)}
+              ariaLabel={t('create.title')}
+              onChange={setQt}
               onKeyDown={e=>{if(e.key==='Enter')capture();if(e.key==='Escape')setCaptureOpen(false);}}
               placeholder={t('create.taskPlaceholder')}
-              className="flex-1 h-12 rounded-2xl bg-[var(--surface-2)] border border-[var(--border)] px-4 text-[14px] text-[var(--text)] placeholder:text-[var(--text-dim)] focus:outline-none focus:border-[var(--primary)] transition-colors"
+              className="w-full h-12 rounded-2xl bg-[var(--surface-2)] border border-[var(--border)] px-4 text-[14px] text-[var(--text)] placeholder:text-[var(--text-dim)] focus:outline-none focus:border-[var(--primary)] transition-colors"
             />
             {voiceAvailable()&&<button onClick={toggleVoice} aria-label={t('voice.start')}
               className={`w-12 h-12 shrink-0 rounded-2xl grid place-items-center transition-all active:scale-95 border ${listening?'bg-red-500 border-red-500 text-white animate-pulse':'bg-[var(--surface-2)] border-[var(--border)] text-[var(--text-dim)] hover:text-[var(--text)]'}`}>

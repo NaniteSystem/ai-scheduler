@@ -13,6 +13,9 @@ export type AppView =
  * Everything here is presentation only: nothing in this object changes what the
  * data means, so a bad value can never corrupt a task or a session.
  */
+/** Actions a task-card swipe can be bound to (K18). */
+export type SwipeAction = 'complete' | 'delete' | 'today' | 'tomorrow' | 'someday' | 'none';
+
 export interface UiPrefs {
   /** True black surfaces for OLED screens (M4). Only bites in the dark theme. */
   amoled: boolean;
@@ -30,6 +33,9 @@ export interface UiPrefs {
   clock: 'auto' | '12h' | '24h';
   /** Date order; 'auto' follows the interface language (M11). */
   dateFormat: 'auto' | 'dmy' | 'mdy' | 'ymd';
+  /** What a swipe across a task card does (K18). */
+  swipeRight: SwipeAction;
+  swipeLeft: SwipeAction;
   /** Which screen the app opens on (M12). */
   startView: 'home' | 'calendar' | 'manage';
   /** Hour at which a new day begins, 0-6. A late-night session before this hour

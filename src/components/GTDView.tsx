@@ -7,8 +7,9 @@ import { collectWeekStats, requestWeeklyReview, type WeeklyReviewText } from '..
 import { requestInboxTriage, type TriageSuggestion } from '../ai/inboxTriage';
 import { nextDueDate, useStore } from '../store';
 import { useT, useDateLocale } from '../i18n';
-import type { GTDTask, GTDStatus, Priority, TaskContext, RecurrenceRule } from '../types';
+import type { GTDTask, GTDStatus, Priority, SwipeAction, TaskContext, RecurrenceRule } from '../types';
 import { Drawer } from './ui/Drawer';
+import { CaptureField } from './ui/CaptureField';
 import { SelectMenu } from './ui/SelectMenu';
 import { ensureWebNotifPermission } from '../utils/timerNotifications';
 import {
@@ -17,7 +18,7 @@ import {
   Wifi, Phone, Home, ShoppingCart,
   Timer, Hourglass, Minus, Circle, CheckCircle2, Calendar, Play,
   SlidersHorizontal, MoreHorizontal, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Pin, ArrowUpRight, Link2, Ban, MessageSquare,
-  Sun, Sparkles, Layers, Target, Repeat, Bell, AlertTriangle, CalendarClock, Copy, ClipboardCopy, Share2, XCircle, Hourglass as HourglassIcon
+  Sun, Sparkles, Layers, Target, Repeat, Bell, AlertTriangle, CalendarClock, Copy, ClipboardCopy, Share2, XCircle, Archive, Hourglass as HourglassIcon
 } from 'lucide-react';
 import { addDays, format, isToday, isTomorrow, parseISO } from 'date-fns';
 import { createId } from '../domain/id';
@@ -43,6 +44,17 @@ const PRIORITY_CONFIG = {
 };
 
 // label/desc values are i18n keys — translate at render with t(...)
+/** How each swipe action introduces itself behind the card (K18). */
+const SWIPE_LOOK: Record<SwipeAction, { icon: any; label: string; tone: string }> = {
+  complete: { icon: CheckCircle2, label: 'gtd.proc.done', tone: 'text-emerald-400' },
+  delete: { icon: Trash2, label: 'gtd.proc.trash', tone: 'text-red-400' },
+  today: { icon: Sun, label: 'gtd.swipe.today', tone: 'text-amber-400' },
+  tomorrow: { icon: Calendar, label: 'gtd.swipe.tomorrow', tone: 'text-sky-400' },
+  someday: { icon: Archive, label: 'gtd.swipe.someday', tone: 'text-slate-400' },
+  // Never drawn: an unbound direction does not trigger, so its background never shows.
+  none: { icon: CheckCircle2, label: 'gtd.swipe.none', tone: 'text-[var(--text-dim)]' },
+};
+
 const CONTEXT_CONFIG: Record<string, { icon: any; label: string; color: string }> = {
   '@home':     { icon: Home,         label: 'gtd.ctx.@home',     color: '#10b981' },
   '@work':     { icon: Layers,       label: 'gtd.ctx.@work',     color: '#3b82f6' },
@@ -164,7 +176,12 @@ function TaskCard({ task, compact: forceCompact = false, selecting = false, sele
   const axis = useRef<'h' | 'v' | null>(null);
   const SWIPE_TRIGGER = 80;
   // Touch-only gesture (touch events don't fire for mouse); axis lock below keeps vertical scroll intact.
-  const swipeEnabled = !compact && !selecting && !isFinished(task);
+  const swipeRight = useStore(s => s.uiPrefs.swipeRight);
+  const swipeLeft = useStore(s => s.uiPrefs.swipeLeft);
+  // A card with both directions unbound should not drag at all — a gesture that
+  // moves and then does nothing reads as a broken one.
+  const swipeEnabled = !compact && !selecting && !isFinished(task)
+    && !(swipeRight === 'none' && swipeLeft === 'none');
 
   useEffect(() => {
     if (!moreOpen) return;
@@ -236,10 +253,22 @@ function TaskCard({ task, compact: forceCompact = false, selecting = false, sele
     if (axis.current !== 'h') return;
     setDx(Math.max(-130, Math.min(130, ddx)));
   };
+  // K18: what a swipe does is a preference, not a law of the app.
+  const runSwipe = (action: SwipeAction) => {
+    const shift = (days: number) => {
+      hapticTick();
+      processTask(task.id, 'next-action', { dueDate: format(addDays(new Date(), days), 'yyyy-MM-dd') });
+    };
+    if (action === 'complete') completeTask();
+    else if (action === 'delete') { hapticTick(); deleteTask(task.id); }
+    else if (action === 'today') shift(0);
+    else if (action === 'tomorrow') shift(1);
+    else if (action === 'someday') { hapticTick(); processTask(task.id, 'someday-maybe'); }
+  };
   const onTouchEnd = () => {
     if (axis.current === 'h') {
-      if (dx > SWIPE_TRIGGER) completeTask();
-      else if (dx < -SWIPE_TRIGGER) { hapticTick(); deleteTask(task.id); }
+      if (dx > SWIPE_TRIGGER) runSwipe(swipeRight);
+      else if (dx < -SWIPE_TRIGGER) runSwipe(swipeLeft);
     }
     start.current = null; axis.current = null; setDx(0);
   };
@@ -249,8 +278,14 @@ function TaskCard({ task, compact: forceCompact = false, selecting = false, sele
     {/* Swipe reveal backgrounds */}
     {dx !== 0 && (
       <div className="absolute inset-0 flex items-center justify-between px-5 pointer-events-none">
-        <span className={`flex items-center gap-1.5 text-[12px] font-bold text-emerald-400 transition-opacity ${dx > 0 ? 'opacity-100' : 'opacity-0'}`}><CheckCircle2 className="w-5 h-5" />{tr('gtd.proc.done')}</span>
-        <span className={`flex items-center gap-1.5 text-[12px] font-bold text-red-400 transition-opacity ${dx < 0 ? 'opacity-100' : 'opacity-0'}`}>{tr('gtd.proc.trash')}<Trash2 className="w-5 h-5" /></span>
+        <span className={`flex items-center gap-1.5 text-[12px] font-bold ${SWIPE_LOOK[swipeRight].tone} transition-opacity ${dx > 0 ? 'opacity-100' : 'opacity-0'}`}>
+          {(() => { const Ic = SWIPE_LOOK[swipeRight].icon; return <Ic className="w-5 h-5" />; })()}
+          {tr(SWIPE_LOOK[swipeRight].label)}
+        </span>
+        <span className={`flex items-center gap-1.5 text-[12px] font-bold ${SWIPE_LOOK[swipeLeft].tone} transition-opacity ${dx < 0 ? 'opacity-100' : 'opacity-0'}`}>
+          {tr(SWIPE_LOOK[swipeLeft].label)}
+          {(() => { const Ic = SWIPE_LOOK[swipeLeft].icon; return <Ic className="w-5 h-5" />; })()}
+        </span>
       </div>
     )}
     <div
@@ -612,13 +647,13 @@ function QuickCaptureBar({ onAdd }: { onAdd?: () => void }) {
     <div className="rounded-[18px] border border-[var(--border)] bg-[var(--surface)] overflow-hidden" style={{ boxShadow: 'var(--shadow-sm)' }}>
       <div className="flex items-center gap-3 px-4 py-3">
         <Plus className="w-4 h-4 text-[var(--text-dim)] shrink-0" />
-        <input
+        <CaptureField
           value={input}
-          onChange={e => handleChange(e.target.value)}
-          onKeyDown={e => e.key === 'Enter' && submit()}
-          aria-label={tr('gtd.captureLabel')}
+          onChange={handleChange}
+          onKeyDown={e => { if (e.key === 'Enter') submit(); }}
+          ariaLabel={tr('gtd.captureLabel')}
           placeholder={tr('gtd.capturePlaceholder')}
-          className="flex-1 bg-transparent text-[13px] text-[var(--text)] placeholder:text-[var(--text-dim)] focus:outline-none"
+          className="w-full text-[13px] text-[var(--text)] placeholder:text-[var(--text-dim)] focus:outline-none"
         />
         {input && <button onClick={submit} className="h-7 px-3 rounded-lg bg-[var(--primary)] text-white text-[11px] font-bold hover:opacity-90">{tr('common.add')}</button>}
       </div>

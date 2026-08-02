@@ -37,6 +37,7 @@ assert.equal(DEFAULT_UI_PREFS.haptics, true, 'vibration is on until switched off
     amoled: true, accent: 'ocean', fontScale: 1.3, density: 'compact',
     reduceMotion: true, haptics: false, clock: '12h', dateFormat: 'ymd',
     startView: 'calendar', dayStartHour: 4,
+    swipeRight: 'complete', swipeLeft: 'delete',
   });
 }
 assert.equal(normalizeUiPrefs({ dayStartHour: 6 }).dayStartHour, 6, 'the top of the range is allowed');
@@ -82,5 +83,21 @@ assert.equal(datePattern('ja', 'auto'), 'yyyy-MM-dd');
 assert.equal(datePattern('en', 'dmy'), 'd MMM yyyy', 'an explicit choice wins over the language');
 assert.equal(datePattern('ru', 'mdy'), 'MMM d, yyyy');
 assert.equal(datePattern('ja', 'dmy'), 'd MMM yyyy');
+
+// ── Swipe actions (K18) ──
+{
+  // Defaults preserve the gestures the app shipped with.
+  assert.equal(DEFAULT_UI_PREFS.swipeRight, 'complete');
+  assert.equal(DEFAULT_UI_PREFS.swipeLeft, 'delete');
+  assert.equal(normalizeUiPrefs({}).swipeRight, 'complete');
+  assert.equal(normalizeUiPrefs({}).swipeLeft, 'delete');
+  // A chosen action survives; nonsense falls back rather than disabling the gesture.
+  assert.equal(normalizeUiPrefs({ swipeRight: 'today' }).swipeRight, 'today');
+  assert.equal(normalizeUiPrefs({ swipeLeft: 'none' }).swipeLeft, 'none');
+  assert.equal(normalizeUiPrefs({ swipeRight: 'launch-rocket' }).swipeRight, 'complete');
+  assert.equal(normalizeUiPrefs({ swipeLeft: 42 }).swipeLeft, 'delete');
+  // Both directions may carry the same action — odd, but the user's business.
+  assert.equal(normalizeUiPrefs({ swipeRight: 'delete', swipeLeft: 'delete' }).swipeRight, 'delete');
+}
 
 console.log('uiPrefs.test.ts ✓');

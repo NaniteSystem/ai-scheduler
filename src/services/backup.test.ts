@@ -111,7 +111,8 @@ const state = {
   notifPrefs: { sessions: false, tasks: true, quietEnabled: true, quietStart: '21:00', quietEnd: '07:00' },
   theme: 'system',
   uiPrefs: { amoled: true, accent: 'ocean', fontScale: 1.15, density: 'compact', reduceMotion: true,
-    haptics: false, clock: '24h', dateFormat: 'ymd', startView: 'calendar', dayStartHour: 4 },
+    haptics: false, clock: '24h', dateFormat: 'ymd', startView: 'calendar', dayStartHour: 4,
+    swipeRight: 'complete', swipeLeft: 'delete' },
   userName: 'A',
   userProfile: { focus: ['career'], struggles: ['time'], sleep: 'good', age: '30', source: 'friend' },
   onboarded: true,
@@ -152,6 +153,7 @@ for (const key of DURABLE_KEYS) assert.deepEqual(restored[key], parsed[key], `re
   assert.deepEqual(salvaged.uiPrefs, {
     amoled: false, accent: 'default', fontScale: 1, density: 'comfortable', reduceMotion: false,
     haptics: true, clock: 'auto', dateFormat: 'auto', startView: 'home', dayStartHour: 0,
+    swipeRight: 'complete', swipeLeft: 'delete',
   });
   assert.equal((salvaged.gtdTasks as unknown[]).length, 1, 'the real data still came through');
 }

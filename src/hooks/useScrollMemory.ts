@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 /**
  * Per-screen scroll position (K2/K24) and "tap the tab again to go up" (K3).
@@ -62,4 +62,51 @@ export function useScrollMemory(key: string): void {
       if (el) { positions.current.set(key, el.scrollTop); el.removeEventListener('scroll', onScroll); }
     };
   }, [key]);
+}
+
+/**
+ * K11 — give the content the whole screen while reading down a long list, and
+ * bring the bar back the moment the user reaches for it by scrolling up.
+ *
+ * Deliberately asymmetric: hiding waits until a deliberate downward scroll well
+ * past the top, showing happens on the first upward movement. A bar that
+ * flickered on every twitch would be worse than one that never moved.
+ */
+export function useNavAutoHide(key: string): boolean {
+  const [hidden, setHidden] = useState(false);
+
+  useEffect(() => {
+    setHidden(false);
+    let el: HTMLElement | null = null;
+    let last = 0;
+    let frame = 0;
+    let attempts = 0;
+
+    const onScroll = () => {
+      if (!el) return;
+      const top = el.scrollTop;
+      const delta = top - last;
+      if (Math.abs(delta) < 6) return;
+      // Near the top there is nothing to gain from hiding, and the bottom of a
+      // list is exactly where the bar is needed to move on.
+      if (delta > 0 && top > 140) setHidden(true);
+      else if (delta < 0) setHidden(false);
+      last = top;
+    };
+
+    const attach = () => {
+      el = scrollRootFor(key);
+      if (!el) { if (attempts++ < 12) frame = requestAnimationFrame(attach); return; }
+      last = el.scrollTop;
+      el.addEventListener('scroll', onScroll, { passive: true });
+    };
+    frame = requestAnimationFrame(attach);
+
+    return () => {
+      cancelAnimationFrame(frame);
+      el?.removeEventListener('scroll', onScroll);
+    };
+  }, [key]);
+
+  return hidden;
 }
