@@ -10,6 +10,8 @@ import { notesSince, shouldShowWhatsNew } from './domain/release';
 import { TITLE_MAX } from './domain/taskFields';
 import { parseDeepLink } from './domain/deepLink';
 import { CaptureField } from './components/ui/CaptureField';
+import { LockScreen } from './components/LockScreen';
+import { shouldLock } from './domain/appLock';
 import { useScrollMemory, useNavAutoHide, scrollRootToTop } from './hooks/useScrollMemory';
 import { APP_VERSION } from './version';
 import { initReminderActionListener, syncReminders } from './utils/notifications';
@@ -249,6 +251,23 @@ export default function App(){
   const pageKey=activeView+(selectedGoalId?':'+selectedGoalId:'');
   useScrollMemory(pageKey);
   const navHidden=useNavAutoHide(pageKey);
+  // I8/I10: the lock closes on launch and after the app has been away for the
+  // chosen grace period. `hidden` covers both the recents switcher and the
+  // screen going off, which is when a borrowed phone is actually at risk.
+  const locked=useStore(s=>s.locked);
+  const appLock=useStore(s=>s.appLock);
+  useEffect(()=>{ if(useStore.getState().appLock) useStore.getState().setLocked(true); },[]);
+  useEffect(()=>{
+    let awaySince=0;
+    const onVisibility=()=>{
+      const state=useStore.getState();
+      if(document.hidden){ awaySince=Date.now(); return; }
+      if(!state.appLock||state.locked) return;
+      if(shouldLock(state.appLock, awaySince ? Date.now()-awaySince : 0)) state.setLocked(true);
+    };
+    document.addEventListener('visibilitychange',onVisibility);
+    return ()=>document.removeEventListener('visibilitychange',onVisibility);
+  },[]);
   // K9: "press back again to leave" — armed by the first press at the root.
   const exitArmedAt=useRef(0);
   const [exitHint,setExitHint]=useState(false);
@@ -499,6 +518,9 @@ export default function App(){
 
 
 
+  // The lock comes before everything, including onboarding: an app that is
+  // locked must not show what is behind it, not even a hint of it.
+  if(locked&&appLock) return <LockScreen/>;
   if(!onboarded) return <Suspense fallback={<ViewLoading/>}><Onboarding/></Suspense>;
   if(!introCourseCompleted) return <Suspense fallback={<ViewLoading/>}><IntroCourse/></Suspense>;
 

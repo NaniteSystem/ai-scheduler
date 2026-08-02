@@ -275,6 +275,8 @@ export interface GTDTask {
   sessionId?: string;
   title: string;
   description?: string;
+  /** Kept off the home screen and the launcher (I13). */
+  private?: boolean;
   notes?: string;
   status: GTDStatus;
   priority: Priority;

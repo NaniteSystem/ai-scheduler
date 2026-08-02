@@ -16,6 +16,7 @@ import { clampText, pruneDrafts, TITLE_MAX } from './domain/taskFields';
 import { rolloverOverdue } from './domain/dayPlan';
 import { postponedCount } from './domain/taskStats';
 import { DEFAULT_UI_PREFS, dayKey } from './domain/uiPrefs';
+import type { PinRecord } from './domain/appLock';
 import { APP_VERSION } from './version';
 import { isFinished, isOpen } from './domain/taskStatus';
 import { removeTag as removeTagFromTasks, renameTag as renameTagOnTasks } from './domain/searchQuery';
@@ -357,6 +358,12 @@ interface S {
   /** Version whose release notes the user has already seen (R5). */
   lastSeenVersion: string | null;
   markVersionSeen: (version: string) => void;
+  /** PIN lock (I8/I10); null when the app opens straight into the plan. */
+  appLock: PinRecord | null;
+  setAppLock: (record: PinRecord | null) => void;
+  /** Transient: whether the lock screen is up right now. */
+  locked: boolean;
+  setLocked: (locked: boolean) => void;
   acceptAiDisclaimer: () => void;
   pendingGoalId: string | null;
   setPendingGoalId: (id: string | null) => void;
@@ -610,6 +617,11 @@ export const useStore = create<S>()(persist((set) => ({
   // greet a first-time user with a list of changes.
   lastSeenVersion: null,
   markVersionSeen: (version) => set({ lastSeenVersion: version }),
+  appLock: null,
+  // Setting a PIN locks nothing right now — the person is holding the phone.
+  setAppLock: (record) => set({ appLock: record, locked: false }),
+  locked: false,
+  setLocked: (locked) => set({ locked }),
   aiDisclaimerAcceptedAt: null,
   acceptAiDisclaimer: () => set({ aiDisclaimerAcceptedAt: new Date().toISOString() }),
   pendingGoalId: null,
@@ -1339,6 +1351,7 @@ export const useStore = create<S>()(persist((set) => ({
     introCourseCompleted: s.introCourseCompleted,
     aiDisclaimerAcceptedAt: s.aiDisclaimerAcceptedAt,
     lastSeenVersion: s.lastSeenVersion,
+    appLock: s.appLock,
     lang: s.lang,
     schedulePrefs: s.schedulePrefs,
     generatedPlan: s.generatedPlan,

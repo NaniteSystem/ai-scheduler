@@ -913,6 +913,7 @@ function EditTaskForm({ task }: { task: GTDTask }) {
   const [dueTime, setDueTime] = useState(start.dueTime);
   const [reminders, setReminders] = useState<number[]>(start.reminders);
   const [tagsStr, setTagsStr] = useState(start.tagsStr);
+  const [isPrivate, setIsPrivate] = useState(!!task.private);
   const [draftNotice, setDraftNotice] = useState(!!restored.current);
   const selectedProject = projects.find(project => project.id === projectId);
   const projectHelpId = `task-project-help-${task.id}`;
@@ -969,6 +970,7 @@ function EditTaskForm({ task }: { task: GTDTask }) {
       dueTime: dueDate && dueTime ? dueTime : undefined,
       reminders: dueDate && reminders.length ? reminders : undefined,
       tags: tagsStr.split(/[\s,]+/).map(s => s.replace(/^#/, '').trim()).filter(Boolean),
+      private: isPrivate || undefined,
     });
     if (status !== task.status) processTask(task.id, status);
     clearTaskDraft(task.id);
@@ -1111,6 +1113,19 @@ function EditTaskForm({ task }: { task: GTDTask }) {
           <div>
             <label htmlFor={`task-tags-${task.id}`} className="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-wider block mb-1.5">{tr('gtd.tags')}</label>
             <input id={`task-tags-${task.id}`} value={tagsStr} onChange={e => setTagsStr(e.target.value)} placeholder={tr('gtd.tagsPlaceholder')} className="w-full h-8 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-[11px] text-[var(--text)] px-2 focus:outline-none placeholder:text-[var(--text-dim)]" />
+          </div>
+
+          {/* I13 — a task that should not appear on the home screen. */}
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-[12px] font-medium text-[var(--text)]">{tr('gtd.private')}</div>
+              <p className="text-[10px] text-[var(--text-dim)] leading-relaxed mt-0.5">{tr('gtd.privateHint')}</p>
+            </div>
+            <button type="button" role="switch" aria-checked={isPrivate} aria-label={tr('gtd.private')}
+              onClick={() => setIsPrivate(v => !v)}
+              className={`hit w-12 h-7 rounded-full p-0.5 transition-colors shrink-0 ${isPrivate ? 'bg-[var(--primary)]' : 'bg-[var(--surface-2)] border border-[var(--border)]'}`}>
+              <span aria-hidden="true" className={`block w-6 h-6 rounded-full bg-white shadow transition-transform ${isPrivate ? 'translate-x-5' : ''}`} />
+            </button>
           </div>
 
           {/* Energy */}

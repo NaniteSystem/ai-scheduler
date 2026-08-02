@@ -25,7 +25,9 @@ import { APP_VERSION } from '../version';
 import { BackupImportPreview } from './BackupImportPreview';
 import { backupImportErrorMessage, backupImportErrorDetail } from './settingsBackupImportError';
 import { bugReportBody, diagnosticReport, supportMailto } from '../domain/support';
-import { User, Info, Clock, Target, Sparkles, Calendar, Check, Languages, LayoutGrid, Download, Upload, Trash2, Bell, ChevronLeft, Hash, LifeBuoy, Mail, Bug, Share2, Copy } from 'lucide-react';
+import { createPinRecord, isValidPin, LOCK_TIMEOUTS } from '../domain/appLock';
+import { PRIVACY_POINTS } from '../domain/privacy';
+import { User, Info, Clock, Target, Sparkles, Calendar, Check, Languages, LayoutGrid, Download, Upload, Trash2, Bell, ChevronLeft, Hash, LifeBuoy, Mail, Bug, Share2, Copy, Lock, ShieldCheck } from 'lucide-react';
 
 function Toggle({ on, onClick, labelledBy, describedBy }: {
   on: boolean;
@@ -148,6 +150,27 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
     }
     await copyText(text, 'share');
   };
+
+  // I8/I10 — PIN setup lives here rather than behind a wizard: two fields and a
+  // warning that a forgotten PIN cannot be recovered.
+  const [pinStage, setPinStage] = useState<'idle' | 'entering'>('idle');
+  const [pinDraft, setPinDraft] = useState('');
+  const [pinRepeat, setPinRepeat] = useState('');
+  const [pinError, setPinError] = useState('');
+  const cancelPin = () => { setPinStage('idle'); setPinDraft(''); setPinRepeat(''); setPinError(''); };
+  const savePin = async () => {
+    if (!isValidPin(pinDraft)) { setPinError(t('settings.pinInvalid')); return; }
+    if (pinDraft !== pinRepeat) { setPinError(t('settings.pinMismatch')); return; }
+    store.setAppLock(await createPinRecord(pinDraft, store.appLock?.timeoutMinutes ?? 0));
+    cancelPin();
+  };
+  const removePin = () => askConfirm({
+    title: t('settings.pinRemove'),
+    message: t('settings.securitySub'),
+    confirmLabel: t('settings.pinRemove'),
+    danger: true,
+    onConfirm: () => store.setAppLock(null),
+  });
 
   useEffect(() => { checkExactAlarms().then(setExactAlarms); }, []);
 
@@ -819,6 +842,63 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
         </button>
       </div>
 
+      {/* Security (I8, I10) */}
+      <div className="card p-5 md:p-6 anim-fade anim-delay-2">
+        <div className="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-widest mb-4 flex items-center gap-2"><Lock className="w-3.5 h-3.5" /> {t('settings.security')}</div>
+        <p className="text-[12px] text-[var(--text-dim)] leading-relaxed mb-3">{t('settings.securitySub')}</p>
+
+        {pinStage === 'entering' ? (
+          <div className="space-y-2">
+            <input type="password" inputMode="numeric" autoComplete="off" autoFocus value={pinDraft}
+              onChange={e => { setPinDraft(e.target.value.replace(/\D/g, '').slice(0, 8)); setPinError(''); }}
+              aria-label={t('settings.pinEnter')} placeholder={t('settings.pinEnter')}
+              className="w-full h-11 rounded-xl bg-[var(--surface)] border border-[var(--border)] px-3 text-[14px] text-[var(--text)] mono focus:outline-none" />
+            <input type="password" inputMode="numeric" autoComplete="off" value={pinRepeat}
+              onChange={e => { setPinRepeat(e.target.value.replace(/\D/g, '').slice(0, 8)); setPinError(''); }}
+              onKeyDown={e => { if (e.key === 'Enter') savePin(); }}
+              aria-label={t('settings.pinRepeat')} placeholder={t('settings.pinRepeat')}
+              className="w-full h-11 rounded-xl bg-[var(--surface)] border border-[var(--border)] px-3 text-[14px] text-[var(--text)] mono focus:outline-none" />
+            <p className="text-[11px] text-amber-400 leading-relaxed">{t('settings.pinNoRecovery')}</p>
+            {pinError && <p role="alert" className="text-[11px] text-red-400">{pinError}</p>}
+            <div className="flex gap-2">
+              <button onClick={savePin} className="flex-1 h-10 rounded-xl bg-[var(--primary)] text-white text-[12px] font-bold">{t('common.save')}</button>
+              <button onClick={cancelPin} className="h-10 px-4 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-[12px] font-bold text-[var(--text)]">{t('common.cancel')}</button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex gap-2 flex-wrap">
+            <button onClick={() => setPinStage('entering')}
+              className="h-10 px-4 rounded-xl bg-[var(--primary)]/10 border border-[var(--primary)]/25 text-[var(--primary)] text-[12px] font-bold">
+              {store.appLock ? t('settings.pinChange') : t('settings.pinSet')}
+            </button>
+            {store.appLock && (
+              <button onClick={removePin}
+                className="h-10 px-4 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-[12px] font-bold">
+                {t('settings.pinRemove')}
+              </button>
+            )}
+          </div>
+        )}
+
+        {store.appLock && pinStage === 'idle' && (
+          <>
+            <div className="my-4 h-px bg-[var(--border)]" />
+            <div className="text-[12px] text-[var(--text)] font-medium mb-2">{t('settings.autoLock')}</div>
+            <div className="flex gap-2 flex-wrap">
+              {LOCK_TIMEOUTS.map(minutes => (
+                <button key={minutes}
+                  onClick={() => store.setAppLock({ ...store.appLock!, timeoutMinutes: minutes })}
+                  aria-pressed={store.appLock!.timeoutMinutes === minutes}
+                  aria-label={`${t('settings.autoLock')}: ${t('settings.autoLock.' + minutes)}`}
+                  className={`h-9 px-3 rounded-lg text-[11px] font-bold border transition-all ${store.appLock!.timeoutMinutes === minutes ? 'bg-[var(--primary)] text-white border-[var(--primary)]' : 'bg-[var(--surface)] text-[var(--text-dim)] border-[var(--border)]'}`}>
+                  {t('settings.autoLock.' + minutes)}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+
       {/* Help & feedback (R8, R9, R14) */}
       <div className="card p-5 md:p-6 anim-fade anim-delay-2">
         <div className="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-widest mb-4 flex items-center gap-2"><LifeBuoy className="w-3.5 h-3.5" /> {t('settings.help')}</div>
@@ -909,6 +989,23 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
           )}
           <button onClick={confirmReset} className="h-10 rounded-xl bg-red-500/10 border border-red-500/30 text-[12px] font-bold text-red-400 flex items-center justify-center gap-1.5"><Trash2 className="w-4 h-4" />{t('settings.reset')}</button>
         </div>
+      </div>
+
+      {/* Privacy (I14) — the text lives in the app because there is no site to
+          host it on, and a policy nobody can read is not a policy. */}
+      <div className="card p-5 md:p-6 anim-fade anim-delay-3">
+        <div className="text-[10px] font-bold text-[var(--text-dim)] uppercase tracking-widest mb-4 flex items-center gap-2"><ShieldCheck className="w-3.5 h-3.5" /> {t('settings.privacy')}</div>
+        <details>
+          <summary className="cursor-pointer text-[12px] font-medium text-[var(--primary)]">{t('settings.privacyOpen')}</summary>
+          <ul className="mt-3 space-y-2.5">
+            {PRIVACY_POINTS.map(point => (
+              <li key={point} className="text-[12px] text-[var(--text-dim)] leading-relaxed flex gap-2">
+                <span aria-hidden="true" className="mt-1.5 w-1 h-1 rounded-full bg-[var(--primary)] shrink-0" />
+                <span>{t(point)}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
       </div>
 
       {/* About */}

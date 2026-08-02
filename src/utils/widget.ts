@@ -30,8 +30,10 @@ export async function syncWidget(sessions: Session[], tasks: GTDTask[], habits: 
       .sort((a, b) => (a.startHour * 60 + (a.startMinute || 0)) - (b.startHour * 60 + (b.startMinute || 0)));
     for (const s of timed) items.push(`${pad(s.startHour)}:${pad(s.startMinute || 0)}  ${s.title}`);
 
+    // I13: a private task exists for the person holding the phone, not for
+    // whoever glances at the home screen over their shoulder.
     const due = tasks.filter(t =>
-      isOpen(t) &&
+      isOpen(t) && !t.private &&
       (hasTodayFocus(t, todayKey) || (t.dueDate && t.dueDate.slice(0, 10) <= todayKey)));
     for (const t of due) items.push(`•  ${t.title}`);
 
