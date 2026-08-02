@@ -10,6 +10,9 @@ import { isOpen } from '../domain/taskStatus';
 interface WidgetBridgePlugin {
   setToday(opts: { date: string; lines: string; empty: string }): Promise<void>;
   setTaskShortcuts(opts: { items: { id: string; title: string }[] }): Promise<void>;
+  batteryOptimized(): Promise<{ optimized: boolean }>;
+  openBatterySettings(): Promise<void>;
+  openChannelSettings(opts: { channelId: string }): Promise<void>;
 }
 
 const WidgetBridge = registerPlugin<WidgetBridgePlugin>('WidgetBridge');
@@ -62,4 +65,27 @@ export async function syncWidget(sessions: Session[], tasks: GTDTask[], habits: 
   } catch {
     /* widget is best-effort */
   }
+}
+
+/**
+ * C13 — is the OS allowed to hold this app's alarms back to save battery?
+ *
+ * null where the question does not apply (the web build), so the settings screen
+ * can stay quiet rather than warn about a platform it is not running on.
+ */
+export async function batteryOptimized(): Promise<boolean | null> {
+  if (!Capacitor.isNativePlatform()) return null;
+  try { return (await WidgetBridge.batteryOptimized()).optimized; } catch { return null; }
+}
+
+/** Open the system screen where that restriction is lifted (C13). */
+export async function openBatterySettings(): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  try { await WidgetBridge.openBatterySettings(); } catch { /* nothing to fall back to */ }
+}
+
+/** Open Android's own settings for a notification channel — sound included (C17). */
+export async function openChannelSettings(channelId: string): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  try { await WidgetBridge.openChannelSettings({ channelId }); } catch { /* nothing to fall back to */ }
 }

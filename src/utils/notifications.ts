@@ -16,6 +16,7 @@ import {
   nextDailyAt,
   overdueTasks,
   sessionReminder,
+  naggingReminders,
   taskReminders,
   tasksDueOn,
 } from '../domain/reminders';
@@ -341,6 +342,19 @@ export async function syncReminders(sessions: Session[], tasks: GTDTask[] = [], 
             channelId: CHANNELS.reminders,
             taskId: task.id,
             actions: true,
+          });
+          // C25: a follow-up for the reminder nobody acted on. Finishing the
+          // task removes these on the next sync, since the whole set is rebuilt.
+          naggingReminders(reminder.at, notifPrefs.nagMinutes, now).forEach((at, i) => {
+            all.push({
+              id: notifId(`nag:${task.id}:${reminder.offset ?? 'abs'}:${i}`),
+              title: task.title || translate(lang, 'notif.session'),
+              body: translate(lang, 'notif.stillOpen'),
+              at,
+              channelId: CHANNELS.reminders,
+              taskId: task.id,
+              actions: true,
+            });
           });
         }
       }

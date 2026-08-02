@@ -18,6 +18,29 @@ export const REMINDER_OFFSETS = [0, 5, 15, 30, 60, 120, 24 * 60, 2 * 24 * 60] as
 /** Snooze durations offered on the notification (C8). */
 export const SNOOZE_MINUTES = [5, 10, 30, 60] as const;
 
+/** C25 — how often an unfinished reminder repeats; 0 is off. */
+export const NAG_INTERVALS = [0, 10, 30, 60] as const;
+/** Enough to be hard to sleep through, few enough to stop being a punishment. */
+export const NAG_REPEATS = 3;
+
+/**
+ * C25 — follow-up times for a reminder that has not been acted on.
+ *
+ * Nothing here knows whether the task was done: the whole reminder set is
+ * rebuilt from scratch on every change, so finishing a task removes its
+ * follow-ups on the next sync. That is also why these are scheduled ahead of
+ * time rather than "kept alive" by anything running in the background.
+ */
+export function naggingReminders(base: Date, everyMinutes: number, now: Date = new Date()): Date[] {
+  if (!everyMinutes || everyMinutes <= 0) return [];
+  const out: Date[] = [];
+  for (let i = 1; i <= NAG_REPEATS; i++) {
+    const at = new Date(base.getTime() + i * everyMinutes * 60_000);
+    if (at.getTime() > now.getTime()) out.push(at);
+  }
+  return out;
+}
+
 const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
 /** Combine a 'yyyy-MM-dd' and an 'HH:MM' into a local Date. */

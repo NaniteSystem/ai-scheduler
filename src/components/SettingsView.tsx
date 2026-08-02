@@ -4,7 +4,7 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { useStore } from '../store';
 import { useT } from '../i18n';
 import { checkExactAlarms, ensureNotifPermission, requestExactAlarms } from '../utils/notifications';
-import { REMINDER_OFFSETS, SNOOZE_MINUTES } from '../domain/reminders';
+import { NAG_INTERVALS, REMINDER_OFFSETS, SNOOZE_MINUTES } from '../domain/reminders';
 import { collectTags } from '../domain/searchQuery';
 import { overdueCount } from '../domain/dayPlan';
 import { ACCENTS, FONT_SCALES, SWIPE_ACTIONS } from '../domain/uiPrefs';
@@ -27,6 +27,7 @@ import { backupImportErrorMessage, backupImportErrorDetail } from './settingsBac
 import { bugReportBody, diagnosticReport, supportMailto } from '../domain/support';
 import { createPinRecord, isValidPin, LOCK_TIMEOUTS } from '../domain/appLock';
 import { PRIVACY_POINTS } from '../domain/privacy';
+import { batteryOptimized, openBatterySettings, openChannelSettings } from '../utils/widget';
 import { User, Info, Clock, Target, Sparkles, Calendar, Check, Languages, LayoutGrid, Download, Upload, Trash2, Bell, ChevronLeft, Hash, LifeBuoy, Mail, Bug, Share2, Copy, Lock, ShieldCheck } from 'lucide-react';
 
 function Toggle({ on, onClick, labelledBy, describedBy }: {
@@ -171,6 +172,11 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
     danger: true,
     onConfirm: () => store.setAppLock(null),
   });
+
+  // null while unknown or not applicable (web), so nothing is claimed about a
+  // platform the app is not running on.
+  const [batteryHeld, setBatteryHeld] = useState<boolean | null>(null);
+  useEffect(() => { batteryOptimized().then(setBatteryHeld); }, []);
 
   useEffect(() => { checkExactAlarms().then(setExactAlarms); }, []);
 
@@ -541,6 +547,46 @@ export function SettingsView({ onBack }: { onBack?: () => void }) {
               </button>
             ))}
           </div>
+        </div>
+
+        {/* C25 */}
+        <div className="pt-1">
+          <div className="text-[13px] text-[var(--text)] font-medium">{t('settings.nag')}</div>
+          <div className="text-[11px] text-[var(--text-dim)] mb-2">{t('settings.nagSub')}</div>
+          <div className="flex gap-2">
+            {NAG_INTERVALS.map(minutes => (
+              <button key={minutes} onClick={() => setNotifPrefs({ nagMinutes: minutes })}
+                aria-pressed={notifPrefs.nagMinutes === minutes}
+                aria-label={`${t('settings.nag')}: ${t('settings.nag.' + minutes)}`}
+                className={`hity flex-1 h-10 rounded-xl text-[11px] font-bold border transition-all ${notifPrefs.nagMinutes === minutes
+                  ? 'bg-[var(--primary)] text-white border-[var(--primary)]'
+                  : 'bg-[var(--surface)] text-[var(--text-dim)] border-[var(--border)]'}`}>
+                {t('settings.nag.' + minutes)}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* C13 — only shown when Android is actually holding the alarms back. */}
+        {batteryHeld && (
+          <div className="pt-1">
+            <div className="text-[13px] text-[var(--text)] font-medium">{t('settings.battery')}</div>
+            <div className="text-[11px] text-[var(--text-dim)] mb-2 leading-relaxed">{t('settings.batterySub')}</div>
+            <button onClick={openBatterySettings}
+              className="h-10 px-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 text-[12px] font-bold">
+              {t('settings.batteryFix')}
+            </button>
+          </div>
+        )}
+
+        {/* C17 */}
+        <div className="pt-1">
+          <div className="text-[13px] text-[var(--text)] font-medium">{t('settings.sound')}</div>
+          <div className="text-[11px] text-[var(--text-dim)] mb-2 leading-relaxed">{t('settings.soundSub')}</div>
+          <button onClick={() => openChannelSettings('reminders')}
+            className="h-10 px-4 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-[12px] font-bold text-[var(--text)]">
+            {t('settings.soundOpen')}
+          </button>
         </div>
 
         {/* Exact alarms — only meaningful on Android, and only worth a warning

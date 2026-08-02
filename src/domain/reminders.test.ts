@@ -9,6 +9,9 @@ import {
   taskDueAt,
   taskReminders,
   tasksDueOn,
+  naggingReminders,
+  NAG_INTERVALS,
+  NAG_REPEATS,
 } from './reminders.ts';
 import type { GTDTask, Session } from '../types.ts';
 
@@ -151,6 +154,25 @@ assert.equal(nextDailyAt('12:00', NOW)?.getDate(), 27);
   ];
   assert.deepEqual(tasksDueOn(tasks, '2026-07-26').map(t => t.id), ['today', 'focus']);
   assert.deepEqual(overdueTasks(tasks, '2026-07-26').map(t => t.id), ['late']);
+}
+
+// ── C25: repeating a reminder that went unanswered ──
+{
+  const base = new Date('2026-08-02T09:00:00');
+  const now = new Date('2026-08-02T08:00:00');
+  assert.deepEqual(naggingReminders(base, 0, now), [], 'off means off');
+  assert.deepEqual(naggingReminders(base, -5, now), []);
+  const every10 = naggingReminders(base, 10, now);
+  assert.equal(every10.length, NAG_REPEATS, 'a fixed number of follow-ups, not an endless alarm');
+  assert.deepEqual(every10.map(d => d.toISOString()), [
+    new Date('2026-08-02T09:10:00').toISOString(),
+    new Date('2026-08-02T09:20:00').toISOString(),
+    new Date('2026-08-02T09:30:00').toISOString(),
+  ]);
+  // Follow-ups already in the past are not worth an alarm slot.
+  const late = naggingReminders(base, 10, new Date('2026-08-02T09:25:00'));
+  assert.equal(late.length, 1);
+  assert.deepEqual([...NAG_INTERVALS], [0, 10, 30, 60]);
 }
 
 console.log('reminders.test.ts ✓');

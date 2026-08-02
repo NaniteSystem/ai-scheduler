@@ -4,6 +4,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
+import android.os.Build;
+import android.os.PowerManager;
+import android.provider.Settings;
 
 import androidx.core.content.pm.ShortcutInfoCompat;
 import androidx.core.content.pm.ShortcutManagerCompat;
@@ -83,6 +86,62 @@ public class WidgetBridgePlugin extends Plugin {
             // Shortcuts are a nicety; a launcher that refuses them must not take
             // the app down with it.
         }
+        call.resolve();
+    }
+
+    /**
+     * C13 — is Android allowed to defer this app's alarms to save battery?
+     *
+     * Reported rather than acted on: the app asks nothing here, it only tells
+     * the user why a reminder might arrive late and offers the screen where
+     * that can be changed.
+     */
+    @PluginMethod
+    public void batteryOptimized(PluginCall call) {
+        JSObject result = new JSObject();
+        try {
+            PowerManager pm = (PowerManager) getContext().getSystemService(Context.POWER_SERVICE);
+            result.put("optimized", pm != null && !pm.isIgnoringBatteryOptimizations(getContext().getPackageName()));
+        } catch (Exception e) {
+            // An OEM that hides this is not a reason to show a warning we cannot
+            // substantiate, so treat "unknown" as "nothing to report".
+            result.put("optimized", false);
+        }
+        call.resolve(result);
+    }
+
+    /** Open the system screen where battery optimisation is granted (C13). */
+    @PluginMethod
+    public void openBatterySettings(PluginCall call) {
+        try {
+            Intent intent = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+        } catch (Exception ignored) { }
+        call.resolve();
+    }
+
+    /**
+     * C17 — sound and vibration for a channel belong to Android, not to us: once
+     * a channel exists its sound is fixed, and the system screen is the only
+     * honest place to change it.
+     */
+    @PluginMethod
+    public void openChannelSettings(PluginCall call) {
+        String channelId = call.getString("channelId", "reminders");
+        try {
+            Intent intent;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                intent = new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS);
+                intent.putExtra(Settings.EXTRA_APP_PACKAGE, getContext().getPackageName());
+                intent.putExtra(Settings.EXTRA_CHANNEL_ID, channelId);
+            } else {
+                intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:" + getContext().getPackageName()));
+            }
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+        } catch (Exception ignored) { }
         call.resolve();
     }
 

@@ -304,6 +304,8 @@ export interface NotifPrefs {
   eveningTime: string;
   /** Warn this many days before a deadline; 0 disables it. */
   deadlineWarningDays: number;
+  /** Repeat an unanswered task reminder every N minutes; 0 is off (C25). */
+  nagMinutes: number;
 }
 
 export interface ConfirmOpts {
@@ -592,6 +594,7 @@ export const useStore = create<S>()(persist((set) => ({
     morningSummary: false, morningTime: '08:00',
     eveningSummary: false, eveningTime: '21:00',
     deadlineWarningDays: 0,
+    nagMinutes: 0,
   },
   setNotifPrefs: (patch) => set((s) => {
     // Android bakes sound/vibration into the channel at creation time, and the
